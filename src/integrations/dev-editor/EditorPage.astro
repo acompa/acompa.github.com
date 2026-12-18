@@ -1,0 +1,189 @@
+---
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Post Editor · Alejandro Companioni</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bitter:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Overpass+Mono:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="editor-app" class="studio" data-layout="split" data-sidebar="open">
+      <!-- Top toolbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="toggle-sidebar-btn" class="icon-btn" type="button" title="Toggle posts sidebar (⌘\)">
+            ☰
+          </button>
+          <a href="/" class="brand-link" title="Back to site">acompa.net</a>
+          <span class="sep">/</span>
+          <span id="current-slug-label" class="slug-label">Loading…</span>
+          <span id="save-status" class="save-status" data-state="idle">Saved</span>
+        </div>
+
+        <div class="topbar-center">
+          <div class="segmented" role="group" aria-label="Post publish status">
+            <button id="status-draft-btn" type="button" class="seg-btn" data-active="false">Draft</button>
+            <button id="status-published-btn" type="button" class="seg-btn" data-active="false">Published</button>
+          </div>
+
+          <div class="segmented" role="group" aria-label="Editor mode">
+            <button id="mode-wysiwyg-btn" type="button" class="seg-btn" data-active="true">WYSIWYG</button>
+            <button id="mode-raw-btn" type="button" class="seg-btn" data-active="false">Markdown</button>
+          </div>
+
+          <div class="segmented" role="group" aria-label="Layout mode">
+            <button id="layout-write-btn" type="button" class="seg-btn" data-active="false">Write</button>
+            <button id="layout-split-btn" type="button" class="seg-btn" data-active="true">Split</button>
+            <button id="layout-preview-btn" type="button" class="seg-btn" data-active="false">Preview</button>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <label class="autosave-toggle" title="Automatically save and refresh preview while typing">
+            <input id="autosave-checkbox" type="checkbox" checked />
+            <span>Auto</span>
+          </label>
+          <button id="save-btn" type="button" class="primary-btn" title="Save now (⌘S)">Save</button>
+          <a id="open-post-link" class="ghost-btn" href="/" target="_blank" rel="noopener">Open ↗</a>
+        </div>
+      </header>
+
+      <!-- Main studio body -->
+      <div class="studio-body">
+        <!-- Left posts sidebar -->
+        <aside class="sidebar" aria-label="Posts">
+          <div class="sidebar-header">
+            <button id="new-post-btn" type="button" class="primary-btn full-width">+ New Draft</button>
+            <div class="filter-row" role="tablist">
+              <button class="filter-btn" type="button" data-filter="all" data-active="true">All</button>
+              <button class="filter-btn" type="button" data-filter="drafts" data-active="false">Drafts</button>
+              <button class="filter-btn" type="button" data-filter="published" data-active="false">Published</button>
+            </div>
+          </div>
+          <ul id="post-list" class="post-sidebar-list"></ul>
+        </aside>
+
+        <!-- Workspace: editor + resizable divider + live Astro preview -->
+        <div class="workspace" id="workspace">
+          <section class="editor-pane" id="editor-pane">
+            <!-- Frontmatter metadata header -->
+            <div class="meta-panel">
+              <input
+                id="meta-title"
+                class="title-input"
+                type="text"
+                placeholder="Post title…"
+                autocomplete="off"
+              />
+              <div class="meta-bar">
+                <button id="toggle-meta-btn" type="button" class="meta-toggle-btn" aria-expanded="false">
+                  Metadata ▾
+                </button>
+                <span class="hint-strip">
+                  Inline math: <code>$x^2$</code> · Block math: <code>$$</code> + space · Blocks: <code>/</code> · Save: <code>⌘S</code>
+                </span>
+              </div>
+              <div id="meta-fields" class="meta-fields" hidden>
+                <label class="meta-field meta-field-wide">
+                  <span>Description</span>
+                  <input id="meta-description" type="text" placeholder="Short summary for RSS and meta tags" />
+                </label>
+                <label class="meta-field">
+                  <span>Slug</span>
+                  <input id="meta-slug" type="text" placeholder="my-post-slug" />
+                </label>
+                <label class="meta-field">
+                  <span>Publish Date</span>
+                  <input id="meta-pubdate" type="date" />
+                </label>
+                <label class="meta-field">
+                  <span>Updated Date</span>
+                  <input id="meta-updateddate" type="date" />
+                </label>
+                <label class="meta-field">
+                  <span>Hero Image</span>
+                  <input id="meta-heroimage" type="text" placeholder="/images/hero.png" />
+                </label>
+                <div class="meta-actions">
+                  <button id="delete-post-btn" type="button" class="danger-btn">Delete post</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Editor surfaces -->
+            <div class="editor-scroll" id="editor-scroll">
+              <div id="milkdown-root" class="milkdown-host"></div>
+              <textarea
+                id="raw-editor"
+                class="raw-editor"
+                spellcheck="true"
+                placeholder="Write Markdown with $inline$ or $$block$$ LaTeX…"
+                hidden
+              ></textarea>
+            </div>
+          </section>
+
+          <div
+            id="split-divider"
+            class="split-divider"
+            role="separator"
+            aria-orientation="vertical"
+            title="Drag to resize panes"
+          ></div>
+
+          <section class="preview-pane" id="preview-pane" aria-label="Live post preview">
+            <div class="preview-toolbar">
+              <span id="preview-url" class="preview-url">/posts/…/</span>
+              <div class="preview-actions">
+                <button id="refresh-preview-btn" type="button" class="ghost-btn small" title="Reload preview">
+                  ↻ Refresh
+                </button>
+              </div>
+            </div>
+            <div class="preview-frame-wrap">
+              <iframe id="preview-iframe" class="preview-iframe" title="Live rendered post preview"></iframe>
+              <div id="preview-overlay" class="preview-overlay" hidden>
+                <span>Syncing preview…</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- New Draft modal -->
+      <dialog id="new-post-dialog" class="studio-dialog">
+        <form id="new-post-form" method="dialog">
+          <h2>New Draft</h2>
+          <label class="dialog-field">
+            <span>Title</span>
+            <input id="new-post-title" type="text" required placeholder="e.g. Notes on Transformer Attention" />
+          </label>
+          <label class="dialog-field">
+            <span>Slug (URL: <code>/posts/&lt;slug&gt;/</code>)</span>
+            <input id="new-post-slug" type="text" required pattern="[a-zA-Z0-9][a-zA-Z0-9._-]*" placeholder="notes-on-transformer-attention" />
+          </label>
+          <label class="dialog-field">
+            <span>Description</span>
+            <input id="new-post-description" type="text" placeholder="Short summary for post list and RSS" />
+          </label>
+          <p id="new-post-error" class="dialog-error" hidden></p>
+          <div class="dialog-actions">
+            <button id="cancel-new-post-btn" type="button" class="ghost-btn">Cancel</button>
+            <button type="submit" class="primary-btn">Create Draft</button>
+          </div>
+        </form>
+      </dialog>
+    </div>
+
+    <script>
+      import './editor-client.ts';
+    </script>
+  </body>
+</html>

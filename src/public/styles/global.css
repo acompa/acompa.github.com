@@ -282,6 +282,73 @@ a:visited {
   color: var(--text-muted);
 }
 
+/* ── Draft & dev-only indicators ── */
+
+.post-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.25rem;
+}
+
+.post-item .post-meta-row time {
+  margin-bottom: 0;
+}
+
+.draft-badge {
+  display: inline-block;
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.draft-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.75rem;
+  border-radius: 6px;
+  background: var(--card-bg);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-left: 4px solid var(--accent);
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.dev-edit-link {
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.05rem 0.45rem;
+}
+
+.dev-edit-link:visited {
+  color: var(--text-muted);
+}
+
+.dev-edit-link:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  text-decoration: none;
+}
+
+.site-header nav a.dev-nav-link {
+  color: var(--accent);
+}
+
 /* ── Shiki dual-theme toggle ── */
 
 @media (prefers-color-scheme: dark) {
