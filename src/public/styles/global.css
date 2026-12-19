@@ -9,11 +9,12 @@
   --accent-hover: #a82340;
   --border: rgba(0, 0, 0, 0.1);
   --code-bg: #f5f2ef;
-  --code-block-bg: #f7f3ef;
-  --code-header-bg: #efe9e3;
-  --code-border: rgba(26, 26, 26, 0.1);
-  --code-scrollbar: rgba(26, 26, 26, 0.22);
-  --code-scrollbar-hover: rgba(26, 26, 26, 0.38);
+  --code-block-bg: #f2e5bc;
+  --code-header-bg: #ebdbb2;
+  --code-header-text: #665c54;
+  --code-border: rgba(60, 56, 54, 0.16);
+  --code-scrollbar: rgba(60, 56, 54, 0.25);
+  --code-scrollbar-hover: rgba(60, 56, 54, 0.42);
   --card-bg: #fdf8f4;
 }
 
@@ -25,12 +26,13 @@
     --accent: #e0455f;
     --accent-hover: #f25a73;
     --border: rgba(255, 255, 255, 0.1);
-    --code-bg: #201f1e;
-    --code-block-bg: #1c1b1a;
-    --code-header-bg: #232220;
-    --code-border: rgba(255, 255, 255, 0.09);
-    --code-scrollbar: rgba(224, 221, 216, 0.2);
-    --code-scrollbar-hover: rgba(224, 221, 216, 0.36);
+    --code-bg: #262523;
+    --code-block-bg: #282828;
+    --code-header-bg: #32302f;
+    --code-header-text: #a89984;
+    --code-border: rgba(235, 219, 178, 0.12);
+    --code-scrollbar: rgba(235, 219, 178, 0.22);
+    --code-scrollbar-hover: rgba(235, 219, 178, 0.38);
     --card-bg: #1e1e1e;
   }
 }
@@ -262,7 +264,7 @@ a:visited {
   font-family: 'Overpass Mono', 'Courier New', monospace;
   font-size: 0.72rem;
   letter-spacing: 0.04em;
-  color: var(--text-muted);
+  color: var(--code-header-text);
 }
 
 .prose .code-block-lang {
@@ -275,7 +277,7 @@ a:visited {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 4px;
-  color: var(--text-muted);
+  color: var(--code-header-text);
   cursor: pointer;
   font-family: 'Overpass Mono', 'Courier New', monospace;
   font-size: 0.72rem;

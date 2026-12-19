@@ -66,8 +66,8 @@ export default defineConfig({
     rehypePlugins: [rehypeKatex],
     shikiConfig: {
       themes: {
-        light: 'vitesse-light',
-        dark: 'vitesse-dark',
+        light: 'gruvbox-light-soft',
+        dark: 'gruvbox-dark-medium',
       },
       transformers: [codeBlockFrameTransformer],
     },
