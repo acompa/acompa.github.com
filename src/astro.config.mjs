@@ -3,6 +3,59 @@ import githubPages from '@astrojs/github-pages';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 
+const codeBlockFrameTransformer = {
+  name: 'code-block-frame',
+  root(hast) {
+    const pre = hast.children[0];
+    if (!pre || pre.type !== 'element' || pre.tagName !== 'pre') return;
+
+    const rawLang = typeof pre.properties?.dataLanguage === 'string'
+      ? pre.properties.dataLanguage
+      : '';
+    const displayLang = rawLang && rawLang !== 'plaintext' ? rawLang : '';
+
+    const headerChildren = [];
+    if (displayLang) {
+      headerChildren.push({
+        type: 'element',
+        tagName: 'span',
+        properties: { className: ['code-block-lang'] },
+        children: [{ type: 'text', value: displayLang }],
+      });
+    }
+    headerChildren.push({
+      type: 'element',
+      tagName: 'button',
+      properties: {
+        type: 'button',
+        className: ['code-block-copy'],
+        ariaLabel: 'Copy code to clipboard',
+      },
+      children: [{ type: 'text', value: 'Copy' }],
+    });
+
+    hast.children = [
+      {
+        type: 'element',
+        tagName: 'div',
+        properties: {
+          className: ['code-block'],
+          ...(displayLang ? { dataLanguage: displayLang } : {}),
+        },
+        children: [
+          {
+            type: 'element',
+            tagName: 'div',
+            properties: { className: ['code-block-header'] },
+            children: headerChildren,
+          },
+          pre,
+        ],
+      },
+    ];
+  },
+};
+
 export default defineConfig({
   site: 'https://acompa.net',
   base: '/',
@@ -13,9 +66,10 @@ export default defineConfig({
     rehypePlugins: [rehypeKatex],
     shikiConfig: {
       themes: {
-        light: 'github-light',
-        dark: 'github-dark',
+        light: 'vitesse-light',
+        dark: 'vitesse-dark',
       },
+      transformers: [codeBlockFrameTransformer],
     },
   },
   redirects: {
