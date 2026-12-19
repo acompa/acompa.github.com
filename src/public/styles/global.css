@@ -137,6 +137,53 @@ a:visited {
   color: var(--text-muted);
 }
 
+.site-footer .container {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+/* ── Social links ── */
+
+.social-links {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+}
+
+.social-links a {
+  align-items: center;
+  color: var(--text-muted);
+  display: inline-flex;
+  transition: color 0.15s ease;
+}
+
+.social-links a:visited {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.social-links a:hover {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.social-links svg {
+  display: block;
+  height: 19px;
+  width: 19px;
+}
+
+.about-social {
+  margin-top: 1.75rem;
+}
+
 /* ── Post list ── */
 
 .post-list {
