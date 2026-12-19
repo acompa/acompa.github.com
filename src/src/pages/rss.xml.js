@@ -1,8 +1,8 @@
 import rss from '@astrojs/rss';
-import { getCollection } from 'astro:content';
+import { getPublishedBlogPosts } from '../lib/posts';
 
 export async function GET() {
-  const posts = await getCollection('blog');
+  const posts = await getPublishedBlogPosts();
   return rss({
     title: 'acompa blog',
     description: 'Notes and updates from acompa',

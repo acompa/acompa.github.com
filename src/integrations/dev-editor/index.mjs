@@ -1,0 +1,40 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createEditorApiPlugin } from './api.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Dev-only Astro integration that mounts:
+ *  - `/editor` WYSIWYG + live preview studio
+ *  - `/__editor/api/*` local file read/write/upload middleware
+ *
+ * Completely inactive during `astro build` so zero editor code ships to production.
+ */
+export default function devEditor() {
+  return {
+    name: 'acompa-dev-editor',
+    hooks: {
+      'astro:config:setup'({ command, config, injectRoute, updateConfig }) {
+        if (command !== 'dev') {
+          return;
+        }
+
+        const rootDir = fileURLToPath(config.root);
+        const blogDir = path.join(rootDir, 'src', 'content', 'blog');
+        const imagesDir = path.join(rootDir, 'public', 'images');
+
+        injectRoute({
+          pattern: '/editor',
+          entrypoint: path.join(__dirname, 'EditorPage.astro'),
+        });
+
+        updateConfig({
+          vite: {
+            plugins: [createEditorApiPlugin({ blogDir, imagesDir })],
+          },
+        });
+      },
+    },
+  };
+}

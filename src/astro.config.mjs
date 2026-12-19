@@ -2,12 +2,13 @@ import { defineConfig } from 'astro/config';
 import githubPages from '@astrojs/github-pages';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import devEditor from './integrations/dev-editor/index.mjs';
 
 export default defineConfig({
   site: 'https://acompa.net',
   base: '/',
   output: 'static',
-  integrations: [githubPages()],
+  integrations: [githubPages(), devEditor()],
   markdown: {
     remarkPlugins: [remarkMath],
     rehypePlugins: [rehypeKatex],

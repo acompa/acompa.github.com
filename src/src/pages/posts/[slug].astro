@@ -1,9 +1,10 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getCollection, getEntry } from 'astro:content';
+import { getEntry } from 'astro:content';
+import { getVisibleBlogPosts } from '../../lib/posts';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog');
+  const posts = await getVisibleBlogPosts();
   return posts.map((post) => ({
     params: { slug: post.slug },
   }));
@@ -12,29 +13,43 @@ export async function getStaticPaths() {
 const { slug } = Astro.params;
 const entry = slug ? await getEntry('blog', slug) : null;
 
-if (!entry) {
+if (!entry || (!import.meta.env.DEV && entry.data.draft)) {
   throw new Error(`Unable to locate post for slug: ${slug}`);
 }
 
 const { Content } = await entry.render();
 const { data } = entry;
+const fileSlug = entry.id.replace(/\.md$/i, '');
 ---
 <BaseLayout title={data.title} description={data.description}>
   <article class="prose">
+    {data.draft && (
+      <div class="draft-banner" role="status">
+        <span>Draft preview — hidden from production builds &amp; RSS.</span>
+        {import.meta.env.DEV && (
+          <a href={`/editor?slug=${encodeURIComponent(fileSlug)}`} target="_top">Edit draft →</a>
+        )}
+      </div>
+    )}
     <header>
-      <p>
+      <div class="post-meta-row">
         <time datetime={data.pubDate.toISOString()}>{data.pubDate.toLocaleDateString('en-US', {
           year: 'numeric',
           month: 'long',
           day: 'numeric',
+          timeZone: 'UTC',
         })}</time>
-      </p>
+        {import.meta.env.DEV && !data.draft && (
+          <a class="dev-edit-link" href={`/editor?slug=${encodeURIComponent(fileSlug)}`} target="_top">Edit</a>
+        )}
+      </div>
       <h1>{data.title}</h1>
       {data.updatedDate && (
         <p class="updated-date">Updated {data.updatedDate.toLocaleDateString('en-US', {
           year: 'numeric',
           month: 'long',
           day: 'numeric',
+          timeZone: 'UTC',
         })}</p>
       )}
     </header>

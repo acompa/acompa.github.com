@@ -21,13 +21,25 @@ Visit [http://localhost:4321](http://localhost:4321).
 
 ## Writing a new post
 
-Add a Markdown file to `src/src/content/blog/` with YAML frontmatter:
+### Browser WYSIWYG editor (local dev only)
+
+Start the dev server (`cd src && npm run dev`) and visit [http://localhost:4321/editor](http://localhost:4321/editor) (also linked as **Editor** in the local dev navbar):
+
+- Draft posts in a rich-text Markdown editor with live inline (`$...$`) and block (`$$` + space) KaTeX rendering and image paste/drop uploads to `src/public/images/`.
+- Review the rendered post live side-by-side in an embedded preview of `/posts/{slug}/`.
+- Toggle **Draft / Published** to control `draft: true` in frontmatter, or switch between **WYSIWYG** and raw **Markdown**.
+- The editor integration is only mounted during `astro dev` and is completely omitted from production builds.
+
+### Manual Markdown
+
+You can also add or edit Markdown files directly in `src/src/content/blog/` with YAML frontmatter:
 
 ```markdown
 ---
 title: "Post title"
 description: "A short summary for RSS and meta tags."
 pubDate: 2026-02-22
+draft: true # optional; drafts render in `npm run dev` and are excluded from `npm run build` and RSS
 ---
 
 Post content here.
