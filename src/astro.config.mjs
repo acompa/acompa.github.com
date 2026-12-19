@@ -14,26 +14,6 @@ const codeBlockFrameTransformer = {
       : '';
     const displayLang = rawLang && rawLang !== 'plaintext' ? rawLang : '';
 
-    const headerChildren = [];
-    if (displayLang) {
-      headerChildren.push({
-        type: 'element',
-        tagName: 'span',
-        properties: { className: ['code-block-lang'] },
-        children: [{ type: 'text', value: displayLang }],
-      });
-    }
-    headerChildren.push({
-      type: 'element',
-      tagName: 'button',
-      properties: {
-        type: 'button',
-        className: ['code-block-copy'],
-        ariaLabel: 'Copy code to clipboard',
-      },
-      children: [{ type: 'text', value: 'Copy' }],
-    });
-
     hast.children = [
       {
         type: 'element',
@@ -45,9 +25,13 @@ const codeBlockFrameTransformer = {
         children: [
           {
             type: 'element',
-            tagName: 'div',
-            properties: { className: ['code-block-header'] },
-            children: headerChildren,
+            tagName: 'button',
+            properties: {
+              type: 'button',
+              className: ['code-block-copy'],
+              ariaLabel: 'Copy code to clipboard',
+            },
+            children: [{ type: 'text', value: 'Copy' }],
           },
           pre,
         ],

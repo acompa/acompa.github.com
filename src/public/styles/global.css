@@ -10,8 +10,8 @@
   --border: rgba(0, 0, 0, 0.1);
   --code-bg: #f5f2ef;
   --code-block-bg: #f2e5bc;
-  --code-header-bg: #ebdbb2;
-  --code-header-text: #665c54;
+  --code-copy-bg: #ebdbb2;
+  --code-copy-text: #665c54;
   --code-border: rgba(60, 56, 54, 0.16);
   --code-scrollbar: rgba(60, 56, 54, 0.25);
   --code-scrollbar-hover: rgba(60, 56, 54, 0.42);
@@ -28,8 +28,8 @@
     --border: rgba(255, 255, 255, 0.1);
     --code-bg: #262523;
     --code-block-bg: #282828;
-    --code-header-bg: #32302f;
-    --code-header-text: #a89984;
+    --code-copy-bg: #32302f;
+    --code-copy-text: #a89984;
     --code-border: rgba(235, 219, 178, 0.12);
     --code-scrollbar: rgba(235, 219, 178, 0.22);
     --code-scrollbar-hover: rgba(235, 219, 178, 0.38);
@@ -246,6 +246,7 @@ a:visited {
 }
 
 .prose .code-block {
+  position: relative;
   margin: 1.75rem 0;
   border: 1px solid var(--code-border);
   border-radius: 8px;
@@ -253,51 +254,40 @@ a:visited {
   overflow: hidden;
 }
 
-.prose .code-block-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.45rem 0.85rem 0.45rem 1.2rem;
-  background-color: var(--code-header-bg);
-  border-bottom: 1px solid var(--code-border);
-  font-family: 'Overpass Mono', 'Courier New', monospace;
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  color: var(--code-header-text);
-}
-
-.prose .code-block-lang {
-  text-transform: lowercase;
-  user-select: none;
-}
-
 .prose .code-block-copy {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  z-index: 1;
   appearance: none;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  color: var(--code-header-text);
+  background-color: var(--code-copy-bg);
+  border: 1px solid var(--code-border);
+  border-radius: 5px;
+  color: var(--code-copy-text);
   cursor: pointer;
   font-family: 'Overpass Mono', 'Courier New', monospace;
   font-size: 0.72rem;
   line-height: 1;
-  padding: 0.28rem 0.52rem;
-  margin-left: auto;
-  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  padding: 0.32rem 0.55rem;
+  opacity: 0.72;
+  transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.prose .code-block:hover .code-block-copy,
+.prose .code-block-copy:hover,
+.prose .code-block-copy:focus-visible,
+.prose .code-block-copy[data-copied="true"] {
+  opacity: 1;
+  outline: none;
 }
 
 .prose .code-block-copy:hover,
 .prose .code-block-copy:focus-visible {
   color: var(--text);
-  background-color: var(--code-block-bg);
-  border-color: var(--code-border);
-  outline: none;
 }
 
 .prose .code-block-copy[data-copied="true"] {
   color: var(--accent);
-  border-color: var(--code-border);
 }
 
 .prose pre,
@@ -320,6 +310,7 @@ a:visited {
   margin: 0;
   border: 0;
   border-radius: 0;
+  padding-right: 4.75rem;
 }
 
 .prose pre::-webkit-scrollbar {
