@@ -104,6 +104,8 @@ let filterMode: FilterMode = 'all';
 let crepe: Crepe | null = null;
 let isDirty = false;
 let isSaving = false;
+let inFlightSave: Promise<boolean> | null = null;
+let openRequestId = 0;
 let autosaveTimer: number | null = null;
 let slugEditedManually = false;
 let suppressEditorEvents = false;
@@ -423,18 +425,29 @@ async function refreshPreview(slug: string, waitForNewRoute = false) {
 }
 
 async function openPost(slug: string, options: { waitForPreview?: boolean } = {}) {
+  const requestId = ++openRequestId;
+
+  while (inFlightSave) {
+    await inFlightSave;
+    if (requestId !== openRequestId) return;
+  }
+
   if (isDirty && activeSlug) {
-    await saveCurrentPost();
+    const saved = await saveCurrentPost();
+    if (!saved || requestId !== openRequestId) return;
   }
 
   setSaveStatus('saving', 'Loading…');
   const res = await fetch(`/__editor/api/posts/${encodeURIComponent(slug)}`, { cache: 'no-store' });
+  if (requestId !== openRequestId) return;
   if (!res.ok) {
     setSaveStatus('error', 'Load failed');
     return;
   }
 
   const doc = (await res.json()) as PostDocument;
+  if (requestId !== openRequestId) return;
+
   activeSlug = doc.slug;
   activeExt = doc.ext === '.mdx' ? '.mdx' : '.md';
   activeUrlSlug = doc.urlSlug;
@@ -460,6 +473,7 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
 
   if (editorMode === 'raw') {
     await destroyMilkdown();
+    if (requestId !== openRequestId) return;
     milkdownRoot.hidden = true;
     rawEditor.hidden = false;
     rawEditor.value = activeBody;
@@ -467,6 +481,7 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
     rawEditor.hidden = true;
     milkdownRoot.hidden = false;
     await mountMilkdown(activeBody);
+    if (requestId !== openRequestId) return;
   }
 
   setSaveStatus('saved', 'Saved');
@@ -474,61 +489,80 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
 }
 
 async function saveCurrentPost(): Promise<boolean> {
-  if (!activeSlug) return false;
+  while (inFlightSave) {
+    await inFlightSave;
+  }
+
+  const savingSlug = activeSlug;
+  if (!savingSlug) return false;
   if (autosaveTimer !== null) {
     window.clearTimeout(autosaveTimer);
     autosaveTimer = null;
   }
 
-  const desiredSlug = metaSlugInput.value.trim() || activeSlug;
-  const renamed = desiredSlug !== activeSlug;
+  const desiredSlug = metaSlugInput.value.trim() || savingSlug;
+  const renamed = desiredSlug !== savingSlug;
   const body = getCurrentBody();
   activeBody = body;
 
-  isSaving = true;
-  setSaveStatus('saving', 'Saving…');
+  const savePromise = (async (): Promise<boolean> => {
+    isSaving = true;
+    setSaveStatus('saving', 'Saving…');
 
-  try {
-    const res = await fetch(`/__editor/api/posts/${encodeURIComponent(activeSlug)}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        newSlug: renamed ? desiredSlug : undefined,
-        frontmatter: activeFrontmatter,
-        body,
-      }),
-    });
+    try {
+      const res = await fetch(`/__editor/api/posts/${encodeURIComponent(savingSlug)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          newSlug: renamed ? desiredSlug : undefined,
+          frontmatter: activeFrontmatter,
+          body,
+        }),
+      });
 
-    const data = (await res.json()) as {
-      ok?: boolean;
-      slug?: string;
-      ext?: PostExt;
-      urlSlug?: string;
-      error?: string;
-    };
-    if (!res.ok || !data.ok) {
-      setSaveStatus('error', data.error || 'Save failed');
+      const data = (await res.json()) as {
+        ok?: boolean;
+        slug?: string;
+        ext?: PostExt;
+        urlSlug?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        if (activeSlug === savingSlug) {
+          setSaveStatus('error', data.error || 'Save failed');
+        }
+        return false;
+      }
+
+      if (activeSlug !== savingSlug) {
+        return true;
+      }
+
+      activeSlug = data.slug ?? desiredSlug;
+      if (data.ext === '.md' || data.ext === '.mdx') {
+        activeExt = data.ext;
+      }
+      activeUrlSlug = data.urlSlug ?? activeSlug;
+      isDirty = false;
+      updateUrlSlug(activeSlug);
+      syncMetadataInputs();
+      await fetchPostList();
+      setSaveStatus('saved', 'Saved');
+      void refreshPreview(activeUrlSlug, renamed);
+      return true;
+    } catch (err) {
+      if (activeSlug === savingSlug) {
+        setSaveStatus('error', err instanceof Error ? err.message : 'Save failed');
+      }
       return false;
+    } finally {
+      isSaving = false;
+      inFlightSave = null;
     }
+  })();
 
-    activeSlug = data.slug ?? desiredSlug;
-    if (data.ext === '.md' || data.ext === '.mdx') {
-      activeExt = data.ext;
-    }
-    activeUrlSlug = data.urlSlug ?? activeSlug;
-    isDirty = false;
-    updateUrlSlug(activeSlug);
-    syncMetadataInputs();
-    await fetchPostList();
-    setSaveStatus('saved', 'Saved');
-    void refreshPreview(activeUrlSlug, renamed);
-    return true;
-  } catch (err) {
-    setSaveStatus('error', err instanceof Error ? err.message : 'Save failed');
-    return false;
-  } finally {
-    isSaving = false;
-  }
+  inFlightSave = savePromise;
+  return savePromise;
 }
 
 async function setEditorMode(nextMode: EditorMode) {
@@ -578,7 +612,7 @@ toggleMetaBtn.addEventListener('click', () => {
 });
 
 statusDraftBtn.addEventListener('click', () => {
-  if (activeFrontmatter.draft) return;
+  if (!activeSlug || activeFrontmatter.draft) return;
   activeFrontmatter.draft = true;
   syncStatusButtons();
   isDirty = true;
@@ -586,7 +620,7 @@ statusDraftBtn.addEventListener('click', () => {
 });
 
 statusPublishedBtn.addEventListener('click', () => {
-  if (!activeFrontmatter.draft) return;
+  if (!activeSlug || !activeFrontmatter.draft) return;
   activeFrontmatter.draft = false;
   syncStatusButtons();
   isDirty = true;
@@ -594,6 +628,7 @@ statusPublishedBtn.addEventListener('click', () => {
 });
 
 statusUnlistedBtn.addEventListener('click', () => {
+  if (!activeSlug) return;
   activeFrontmatter.unlisted = !activeFrontmatter.unlisted;
   syncStatusButtons();
   isDirty = true;
@@ -679,6 +714,17 @@ deletePostBtn.addEventListener('click', async () => {
   await fetchPostList();
   if (posts.length > 0) {
     await openPost(posts[0].slug);
+  } else {
+    activeExt = '.md';
+    activeUrlSlug = null;
+    mdxNoticeEl.hidden = true;
+    modeWysiwygBtn.disabled = false;
+    modeWysiwygBtn.title = '';
+    rawEditor.value = '';
+    await destroyMilkdown();
+    updateUrlSlug(null);
+    syncMetadataInputs();
+    renderSidebar();
   }
 });
 

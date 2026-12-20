@@ -394,8 +394,10 @@ input {
 
 .post-sidebar-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.45rem;
+  row-gap: 0.25rem;
   font-family: var(--font-mono);
   font-size: 0.7rem;
   color: var(--text-muted);
@@ -627,7 +629,7 @@ input {
 .raw-editor {
   flex: 1;
   width: 100%;
-  min-height: 100%;
+  min-height: 0;
   border: none;
   outline: none;
   resize: none;

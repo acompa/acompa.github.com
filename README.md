@@ -90,7 +90,7 @@ npm run deploy:prod    # or deploy:staging
 ```
 src/
   src/
-    content/blog/   # Markdown blog posts
+    content/blog/   # Markdown and MDX blog posts
     layouts/        # BaseLayout.astro
     pages/          # index, /posts, /posts/[slug], rss.xml
   public/

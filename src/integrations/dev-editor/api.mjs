@@ -4,7 +4,7 @@ import matter from 'gray-matter';
 
 const SLUG_RE = /^[a-z0-9][a-z0-9._-]*$/i;
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|avif|svg)$/i;
-const POST_EXT_RE = /\.mdx?$/i;
+const POST_EXT_RE = /\.mdx?$/;
 const POST_EXTENSIONS = ['.md', '.mdx'];
 
 function isValidSlug(slug) {
@@ -13,7 +13,8 @@ function isValidSlug(slug) {
     slug.length > 0 &&
     slug.length <= 160 &&
     SLUG_RE.test(slug) &&
-    !slug.includes('..')
+    !slug.includes('..') &&
+    !/\.mdx?$/i.test(slug)
   );
 }
 
@@ -96,21 +97,29 @@ function parsePostFile(slug, ext, raw) {
       draft: Boolean(data.draft),
       unlisted: Boolean(data.unlisted),
     },
-    body: parsed.content.replace(/^\n/, ''),
+    body: parsed.content.replace(/^\r?\n/, ''),
   };
 }
 
 async function resolveExistingPost(blogDir, slug) {
+  const matches = [];
   for (const ext of POST_EXTENSIONS) {
     const fullPath = safeResolveIn(blogDir, `${slug}${ext}`);
     try {
       await fs.access(fullPath);
-      return { ext, fullPath };
+      matches.push({ ext, fullPath });
     } catch {
       // Try next extension
     }
   }
-  return null;
+  if (matches.length === 0) return null;
+  if (matches.length > 1) {
+    return {
+      conflict: true,
+      files: matches.map((m) => path.basename(m.fullPath)),
+    };
+  }
+  return { conflict: false, ext: matches[0].ext, fullPath: matches[0].fullPath };
 }
 
 function sendJson(res, status, payload) {
@@ -271,6 +280,12 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
             }
 
             const existing = await resolveExistingPost(blogDir, slug);
+
+            if (existing?.conflict) {
+              return sendJson(res, 409, {
+                error: `Multiple files match slug "${slug}" (${existing.files.join(', ')}). Remove the duplicate on disk.`,
+              });
+            }
 
             if (req.method === 'GET') {
               if (!existing) {
