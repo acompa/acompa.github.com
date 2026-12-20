@@ -55,4 +55,36 @@ const fileSlug = entry.id.replace(/\.md$/i, '');
     </header>
     <Content />
   </article>
+  <script>
+    const resetTimers = new WeakMap<HTMLButtonElement, number>();
+
+    document.addEventListener('click', async (event) => {
+      const button = event.target instanceof Element
+        ? event.target.closest('.code-block-copy')
+        : null;
+      if (!(button instanceof HTMLButtonElement)) return;
+
+      const code = button.closest('.code-block')?.querySelector('pre code');
+      if (!code) return;
+
+      const existing = resetTimers.get(button);
+      if (existing !== undefined) window.clearTimeout(existing);
+
+      try {
+        await navigator.clipboard.writeText(code.textContent ?? '');
+        button.textContent = 'Copied';
+        button.dataset.copied = 'true';
+      } catch {
+        button.textContent = 'Failed';
+        delete button.dataset.copied;
+      }
+
+      const timer = window.setTimeout(() => {
+        button.textContent = 'Copy';
+        delete button.dataset.copied;
+        resetTimers.delete(button);
+      }, 1800);
+      resetTimers.set(button, timer);
+    });
+  </script>
 </BaseLayout>
