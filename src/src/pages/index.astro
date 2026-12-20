@@ -1,8 +1,8 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getVisibleBlogPosts } from '../lib/posts';
+import { getListedBlogPosts } from '../lib/posts';
 
-const posts = await getVisibleBlogPosts();
+const posts = await getListedBlogPosts();
 ---
 <BaseLayout title="Latest posts" description="Latest posts from Alejandro Companioni">
   <section class="post-list">

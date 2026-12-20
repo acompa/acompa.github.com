@@ -9,6 +9,7 @@ const blog = defineCollection({
     updatedDate: z.date().optional(),
     heroImage: z.string().optional(),
     draft: z.boolean().default(false),
+    unlisted: z.boolean().default(false),
   }),
 });
 

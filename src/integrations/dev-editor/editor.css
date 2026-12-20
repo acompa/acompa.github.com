@@ -251,6 +251,39 @@ input {
   font-weight: 600;
 }
 
+.seg-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.seg-btn:disabled:hover {
+  color: var(--text-muted);
+}
+
+.toggle-pill-btn {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  padding: 0.28rem 0.62rem;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.toggle-pill-btn:hover {
+  color: var(--text);
+  border-color: var(--warn);
+}
+
+.toggle-pill-btn[data-active='true'] {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  color: var(--warn);
+  font-weight: 600;
+}
+
 .autosave-toggle {
   display: inline-flex;
   align-items: center;
@@ -378,6 +411,31 @@ input {
   border-radius: 3px;
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+.pill-unlisted {
+  display: inline-block;
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.05rem 0.35rem;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+}
+
+.pill-mdx {
+  display: inline-block;
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.05rem 0.35rem;
+  border-radius: 3px;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
 }
 
 /* ── Workspace panes ── */
@@ -542,6 +600,23 @@ input {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+}
+
+.mdx-notice {
+  padding: 0.55rem 1.25rem;
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--warn) 35%, var(--border));
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.mdx-notice code {
+  background: var(--code-bg);
+  padding: 0.06rem 0.28rem;
+  border-radius: 3px;
 }
 
 .milkdown-host {

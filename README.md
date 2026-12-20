@@ -27,12 +27,13 @@ Start the dev server (`cd src && npm run dev`) and visit [http://localhost:4321/
 
 - Draft posts in a rich-text Markdown editor with live inline (`$...$`) and block (`$$` + space) KaTeX rendering and image paste/drop uploads to `src/public/images/`.
 - Review the rendered post live side-by-side in an embedded preview of `/posts/{slug}/`.
-- Toggle **Draft / Published** to control `draft: true` in frontmatter, or switch between **WYSIWYG** and raw **Markdown**.
+- Toggle **Draft / Published** (`draft: true`) and **Unlisted** (`unlisted: true`) in frontmatter, or switch between **WYSIWYG** and raw **Markdown**.
+- `.mdx` posts automatically open in raw source mode with WYSIWYG disabled so `import`/`export` statements and JSX components are preserved losslessly.
 - The editor integration is only mounted during `astro dev` and is completely omitted from production builds.
 
-### Manual Markdown
+### Manual Markdown & MDX
 
-You can also add or edit Markdown files directly in `src/src/content/blog/` with YAML frontmatter:
+You can also add or edit `.md` or `.mdx` files directly in `src/src/content/blog/` with YAML frontmatter:
 
 ```markdown
 ---
@@ -40,14 +41,31 @@ title: "Post title"
 description: "A short summary for RSS and meta tags."
 pubDate: 2026-02-22
 draft: true # optional; drafts render in `npm run dev` and are excluded from `npm run build` and RSS
+unlisted: true # optional; built in production at /posts/{slug}/ with noindex, excluded from home, /posts, and RSS
 ---
 
 Post content here.
 ```
 
-Posts render at `/posts/{slug}/` where the slug is the filename without `.md`.
+Posts render at `/posts/{slug}/` where the slug is the filename without `.md` or `.mdx`.
 
-LaTeX is supported via remark-math and rehype-katex: use `$...$` for inline math and `$$...$$` for display math.
+For interactive or component-backed posts, use the `.mdx` extension and import Astro components after the frontmatter:
+
+```mdx
+---
+title: "Interactive Post"
+description: "A post that embeds an Astro component."
+pubDate: 2026-02-22
+---
+
+import SocialLinks from '../../components/SocialLinks.astro';
+
+Regular Markdown, LaTeX, and code blocks work as usual:
+
+<SocialLinks />
+```
+
+LaTeX is supported in both `.md` and `.mdx` posts via remark-math and rehype-katex: use `$...$` for inline math and `$$...$$` for display math.
 
 ## Building
 

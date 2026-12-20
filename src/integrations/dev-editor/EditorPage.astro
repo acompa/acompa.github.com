@@ -33,6 +33,17 @@
             <button id="status-published-btn" type="button" class="seg-btn" data-active="false">Published</button>
           </div>
 
+          <button
+            id="status-unlisted-btn"
+            type="button"
+            class="toggle-pill-btn"
+            data-active="false"
+            aria-pressed="false"
+            title="Exclude from home, /posts, and RSS; add noindex meta tag"
+          >
+            Unlisted
+          </button>
+
           <div class="segmented" role="group" aria-label="Editor mode">
             <button id="mode-wysiwyg-btn" type="button" class="seg-btn" data-active="true">WYSIWYG</button>
             <button id="mode-raw-btn" type="button" class="seg-btn" data-active="false">Markdown</button>
@@ -119,6 +130,9 @@
 
             <!-- Editor surfaces -->
             <div class="editor-scroll" id="editor-scroll">
+              <div id="mdx-notice" class="mdx-notice" role="status" hidden>
+                <strong>MDX raw mode:</strong> WYSIWYG is disabled for <code>.mdx</code> posts so <code>import</code>/<code>export</code> lines and JSX components are preserved byte-for-byte.
+              </div>
               <div id="milkdown-root" class="milkdown-host"></div>
               <textarea
                 id="raw-editor"

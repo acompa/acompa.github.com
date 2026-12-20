@@ -19,9 +19,9 @@ if (!entry || (!import.meta.env.DEV && entry.data.draft)) {
 
 const { Content } = await entry.render();
 const { data } = entry;
-const fileSlug = entry.id.replace(/\.md$/i, '');
+const fileSlug = entry.id.replace(/\.mdx?$/i, '');
 ---
-<BaseLayout title={data.title} description={data.description}>
+<BaseLayout title={data.title} description={data.description} noindex={data.unlisted}>
   <article class="prose">
     {data.draft && (
       <div class="draft-banner" role="status">

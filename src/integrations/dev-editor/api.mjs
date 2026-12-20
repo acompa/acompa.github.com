@@ -4,6 +4,8 @@ import matter from 'gray-matter';
 
 const SLUG_RE = /^[a-z0-9][a-z0-9._-]*$/i;
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|avif|svg)$/i;
+const POST_EXT_RE = /\.mdx?$/i;
+const POST_EXTENSIONS = ['.md', '.mdx'];
 
 function isValidSlug(slug) {
   return (
@@ -56,6 +58,10 @@ function serializePost(frontmatter, body) {
     lines.push('draft: true');
   }
 
+  if (frontmatter.unlisted === true) {
+    lines.push('unlisted: true');
+  }
+
   lines.push('---', '');
 
   const normalizedBody = String(body ?? '').replace(/\r\n/g, '\n');
@@ -74,11 +80,12 @@ function toAstroUrlSlug(fileSlug) {
     .replace(/^-+|-+$/g, '');
 }
 
-function parsePostFile(slug, raw) {
+function parsePostFile(slug, ext, raw) {
   const parsed = matter(raw);
   const data = parsed.data ?? {};
   return {
     slug,
+    ext,
     urlSlug: toAstroUrlSlug(slug),
     frontmatter: {
       title: typeof data.title === 'string' ? data.title : slug,
@@ -87,9 +94,23 @@ function parsePostFile(slug, raw) {
       updatedDate: formatDateYmd(data.updatedDate),
       heroImage: typeof data.heroImage === 'string' ? data.heroImage : '',
       draft: Boolean(data.draft),
+      unlisted: Boolean(data.unlisted),
     },
     body: parsed.content.replace(/^\n/, ''),
   };
+}
+
+async function resolveExistingPost(blogDir, slug) {
+  for (const ext of POST_EXTENSIONS) {
+    const fullPath = safeResolveIn(blogDir, `${slug}${ext}`);
+    try {
+      await fs.access(fullPath);
+      return { ext, fullPath };
+    } catch {
+      // Try next extension
+    }
+  }
+  return null;
 }
 
 function sendJson(res, status, payload) {
@@ -153,20 +174,22 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
         }
 
         try {
-          // GET /__editor/api/posts — list all blog posts (published + drafts)
+          // GET /__editor/api/posts — list all blog posts (published + drafts + unlisted)
           if (pathname === '/__editor/api/posts' && req.method === 'GET') {
             await fs.mkdir(blogDir, { recursive: true });
             const files = await fs.readdir(blogDir);
-            const mdFiles = files.filter((f) => f.endsWith('.md'));
+            const postFiles = files.filter((f) => POST_EXT_RE.test(f));
 
             const posts = await Promise.all(
-              mdFiles.map(async (file) => {
-                const slug = file.slice(0, -3);
+              postFiles.map(async (file) => {
+                const ext = path.extname(file).toLowerCase();
+                const slug = file.slice(0, -ext.length);
                 const fullPath = safeResolveIn(blogDir, file);
                 const raw = await fs.readFile(fullPath, 'utf8');
-                const parsed = parsePostFile(slug, raw);
+                const parsed = parsePostFile(slug, ext, raw);
                 return {
                   slug: parsed.slug,
+                  ext: parsed.ext,
                   urlSlug: parsed.urlSlug,
                   ...parsed.frontmatter,
                 };
@@ -193,13 +216,13 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
             }
 
             await fs.mkdir(blogDir, { recursive: true });
-            const targetPath = safeResolveIn(blogDir, `${slug}.md`);
-            try {
-              await fs.access(targetPath);
+            const existing = await resolveExistingPost(blogDir, slug);
+            if (existing) {
               return sendJson(res, 409, { error: `A post with slug "${slug}" already exists.` });
-            } catch {
-              // Expected: file does not exist yet
             }
+
+            const ext = payload.ext === '.mdx' ? '.mdx' : '.md';
+            const targetPath = safeResolveIn(blogDir, `${slug}${ext}`);
 
             const frontmatter = {
               title: payload.frontmatter?.title || 'Untitled Draft',
@@ -208,6 +231,7 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
               updatedDate: formatDateYmd(payload.frontmatter?.updatedDate),
               heroImage: payload.frontmatter?.heroImage || '',
               draft: payload.frontmatter?.draft !== undefined ? Boolean(payload.frontmatter.draft) : true,
+              unlisted: Boolean(payload.frontmatter?.unlisted),
             };
             const body = typeof payload.body === 'string' ? payload.body : '';
             const content = serializePost(frontmatter, body);
@@ -216,6 +240,7 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
             return sendJson(res, 201, {
               ok: true,
               slug,
+              ext,
               urlSlug: toAstroUrlSlug(slug),
               frontmatter,
               body,
@@ -245,21 +270,21 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
               return sendJson(res, 400, { error: 'Invalid slug.' });
             }
 
-            const currentPath = safeResolveIn(blogDir, `${slug}.md`);
+            const existing = await resolveExistingPost(blogDir, slug);
 
             if (req.method === 'GET') {
-              try {
-                const raw = await fs.readFile(currentPath, 'utf8');
-                return sendJson(res, 200, parsePostFile(slug, raw));
-              } catch (err) {
-                if (err?.code === 'ENOENT') {
-                  return sendJson(res, 404, { error: `Post "${slug}" not found.` });
-                }
-                throw err;
+              if (!existing) {
+                return sendJson(res, 404, { error: `Post "${slug}" not found.` });
               }
+              const raw = await fs.readFile(existing.fullPath, 'utf8');
+              return sendJson(res, 200, parsePostFile(slug, existing.ext, raw));
             }
 
             if (req.method === 'PUT') {
+              if (!existing) {
+                return sendJson(res, 404, { error: `Post "${slug}" not found.` });
+              }
+
               const payload = await readJson(req);
               const nextSlug = payload.newSlug ? String(payload.newSlug).trim() : slug;
               if (!isValidSlug(nextSlug)) {
@@ -268,15 +293,14 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
                 });
               }
 
-              const targetPath = safeResolveIn(blogDir, `${nextSlug}.md`);
               if (nextSlug !== slug) {
-                try {
-                  await fs.access(targetPath);
+                const collision = await resolveExistingPost(blogDir, nextSlug);
+                if (collision) {
                   return sendJson(res, 409, { error: `A post with slug "${nextSlug}" already exists.` });
-                } catch {
-                  // Expected: target does not exist
                 }
               }
+
+              const targetPath = safeResolveIn(blogDir, `${nextSlug}${existing.ext}`);
 
               const frontmatter = {
                 title: payload.frontmatter?.title ?? 'Untitled',
@@ -285,6 +309,7 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
                 updatedDate: formatDateYmd(payload.frontmatter?.updatedDate),
                 heroImage: payload.frontmatter?.heroImage ?? '',
                 draft: Boolean(payload.frontmatter?.draft),
+                unlisted: Boolean(payload.frontmatter?.unlisted),
               };
               const body = typeof payload.body === 'string' ? payload.body : '';
               const content = serializePost(frontmatter, body);
@@ -292,7 +317,7 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
               await fs.writeFile(targetPath, content, 'utf8');
               if (nextSlug !== slug) {
                 try {
-                  await fs.unlink(currentPath);
+                  await fs.unlink(existing.fullPath);
                 } catch (err) {
                   if (err?.code !== 'ENOENT') throw err;
                 }
@@ -301,21 +326,18 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
               return sendJson(res, 200, {
                 ok: true,
                 slug: nextSlug,
+                ext: existing.ext,
                 urlSlug: toAstroUrlSlug(nextSlug),
                 frontmatter,
               });
             }
 
             if (req.method === 'DELETE') {
-              try {
-                await fs.unlink(currentPath);
-                return sendJson(res, 200, { ok: true, slug });
-              } catch (err) {
-                if (err?.code === 'ENOENT') {
-                  return sendJson(res, 404, { error: `Post "${slug}" not found.` });
-                }
-                throw err;
+              if (!existing) {
+                return sendJson(res, 404, { error: `Post "${slug}" not found.` });
               }
+              await fs.unlink(existing.fullPath);
+              return sendJson(res, 200, { ok: true, slug });
             }
           }
 

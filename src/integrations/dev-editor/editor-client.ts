@@ -4,6 +4,8 @@ import '@milkdown/crepe/theme/frame.css';
 import 'katex/dist/katex.min.css';
 import './editor.css';
 
+type PostExt = '.md' | '.mdx';
+
 interface PostFrontmatter {
   title: string;
   description: string;
@@ -11,15 +13,18 @@ interface PostFrontmatter {
   updatedDate: string;
   heroImage: string;
   draft: boolean;
+  unlisted: boolean;
 }
 
 interface PostSummary extends PostFrontmatter {
   slug: string;
+  ext: PostExt;
   urlSlug: string;
 }
 
 interface PostDocument {
   slug: string;
+  ext: PostExt;
   urlSlug: string;
   frontmatter: PostFrontmatter;
   body: string;
@@ -35,6 +40,7 @@ const currentSlugLabel = document.getElementById('current-slug-label')!;
 const saveStatusEl = document.getElementById('save-status')!;
 const statusDraftBtn = document.getElementById('status-draft-btn') as HTMLButtonElement;
 const statusPublishedBtn = document.getElementById('status-published-btn') as HTMLButtonElement;
+const statusUnlistedBtn = document.getElementById('status-unlisted-btn') as HTMLButtonElement;
 const modeWysiwygBtn = document.getElementById('mode-wysiwyg-btn') as HTMLButtonElement;
 const modeRawBtn = document.getElementById('mode-raw-btn') as HTMLButtonElement;
 const layoutWriteBtn = document.getElementById('layout-write-btn') as HTMLButtonElement;
@@ -57,6 +63,7 @@ const toggleMetaBtn = document.getElementById('toggle-meta-btn') as HTMLButtonEl
 const metaFieldsEl = document.getElementById('meta-fields')!;
 const deletePostBtn = document.getElementById('delete-post-btn') as HTMLButtonElement;
 
+const mdxNoticeEl = document.getElementById('mdx-notice')!;
 const milkdownRoot = document.getElementById('milkdown-root')!;
 const rawEditor = document.getElementById('raw-editor') as HTMLTextAreaElement;
 
@@ -79,6 +86,7 @@ const cancelNewPostBtn = document.getElementById('cancel-new-post-btn') as HTMLB
 
 let posts: PostSummary[] = [];
 let activeSlug: string | null = null;
+let activeExt: PostExt = '.md';
 let activeUrlSlug: string | null = null;
 let activeFrontmatter: PostFrontmatter = {
   title: '',
@@ -87,9 +95,11 @@ let activeFrontmatter: PostFrontmatter = {
   updatedDate: '',
   heroImage: '',
   draft: true,
+  unlisted: false,
 };
 let activeBody = '';
 let editorMode: EditorMode = 'wysiwyg';
+let preferredMdMode: EditorMode = 'wysiwyg';
 let filterMode: FilterMode = 'all';
 let crepe: Crepe | null = null;
 let isDirty = false;
@@ -134,6 +144,8 @@ function updateUrlSlug(slug: string | null) {
 function syncStatusButtons() {
   statusDraftBtn.dataset.active = String(activeFrontmatter.draft);
   statusPublishedBtn.dataset.active = String(!activeFrontmatter.draft);
+  statusUnlistedBtn.dataset.active = String(activeFrontmatter.unlisted);
+  statusUnlistedBtn.setAttribute('aria-pressed', String(activeFrontmatter.unlisted));
 }
 
 function setInputIfUnfocused(el: HTMLInputElement, value: string) {
@@ -149,7 +161,7 @@ function syncMetadataInputs() {
   setInputIfUnfocused(metaPubDateInput, activeFrontmatter.pubDate);
   setInputIfUnfocused(metaUpdatedDateInput, activeFrontmatter.updatedDate);
   setInputIfUnfocused(metaHeroImageInput, activeFrontmatter.heroImage);
-  currentSlugLabel.textContent = activeSlug ? `${activeSlug}.md` : 'No post selected';
+  currentSlugLabel.textContent = activeSlug ? `${activeSlug}${activeExt}` : 'No post selected';
   const postHref = activeUrlSlug ? `/posts/${encodeURIComponent(activeUrlSlug)}/` : '/';
   openPostLink.href = postHref;
   previewUrlEl.textContent = postHref;
@@ -201,6 +213,20 @@ function renderSidebar() {
       meta.appendChild(badge);
     }
 
+    if (post.unlisted) {
+      const badge = document.createElement('span');
+      badge.className = 'pill-unlisted';
+      badge.textContent = 'Unlisted';
+      meta.appendChild(badge);
+    }
+
+    if (post.ext === '.mdx') {
+      const badge = document.createElement('span');
+      badge.className = 'pill-mdx';
+      badge.textContent = 'MDX';
+      meta.appendChild(badge);
+    }
+
     btn.appendChild(title);
     btn.appendChild(meta);
     btn.addEventListener('click', () => {
@@ -241,13 +267,17 @@ async function uploadImage(file: File): Promise<string> {
   return data.url;
 }
 
-async function mountMilkdown(markdown: string) {
+async function destroyMilkdown() {
   if (crepe) {
     const old = crepe;
     crepe = null;
     await old.destroy();
   }
   milkdownRoot.innerHTML = '';
+}
+
+async function mountMilkdown(markdown: string) {
+  await destroyMilkdown();
 
   suppressEditorEvents = true;
   const instance = new Crepe({
@@ -406,6 +436,7 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
 
   const doc = (await res.json()) as PostDocument;
   activeSlug = doc.slug;
+  activeExt = doc.ext === '.mdx' ? '.mdx' : '.md';
   activeUrlSlug = doc.urlSlug;
   activeFrontmatter = { ...doc.frontmatter };
   activeBody = doc.body;
@@ -415,9 +446,26 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
   syncMetadataInputs();
   renderSidebar();
 
+  const isMdx = activeExt === '.mdx';
+  modeWysiwygBtn.disabled = isMdx;
+  modeWysiwygBtn.title = isMdx
+    ? 'WYSIWYG is disabled for .mdx posts to preserve MDX/JSX syntax losslessly'
+    : '';
+  mdxNoticeEl.hidden = !isMdx;
+
+  const targetMode: EditorMode = isMdx ? 'raw' : preferredMdMode;
+  editorMode = targetMode;
+  modeWysiwygBtn.dataset.active = String(editorMode === 'wysiwyg');
+  modeRawBtn.dataset.active = String(editorMode === 'raw');
+
   if (editorMode === 'raw') {
+    await destroyMilkdown();
+    milkdownRoot.hidden = true;
+    rawEditor.hidden = false;
     rawEditor.value = activeBody;
   } else {
+    rawEditor.hidden = true;
+    milkdownRoot.hidden = false;
     await mountMilkdown(activeBody);
   }
 
@@ -451,13 +499,22 @@ async function saveCurrentPost(): Promise<boolean> {
       }),
     });
 
-    const data = (await res.json()) as { ok?: boolean; slug?: string; urlSlug?: string; error?: string };
+    const data = (await res.json()) as {
+      ok?: boolean;
+      slug?: string;
+      ext?: PostExt;
+      urlSlug?: string;
+      error?: string;
+    };
     if (!res.ok || !data.ok) {
       setSaveStatus('error', data.error || 'Save failed');
       return false;
     }
 
     activeSlug = data.slug ?? desiredSlug;
+    if (data.ext === '.md' || data.ext === '.mdx') {
+      activeExt = data.ext;
+    }
     activeUrlSlug = data.urlSlug ?? activeSlug;
     isDirty = false;
     updateUrlSlug(activeSlug);
@@ -475,6 +532,7 @@ async function saveCurrentPost(): Promise<boolean> {
 }
 
 async function setEditorMode(nextMode: EditorMode) {
+  if (activeExt === '.mdx' && nextMode === 'wysiwyg') return;
   if (nextMode === editorMode) return;
   if (nextMode === 'raw') {
     activeBody = getCurrentBody();
@@ -488,6 +546,9 @@ async function setEditorMode(nextMode: EditorMode) {
     await mountMilkdown(activeBody);
   }
   editorMode = nextMode;
+  if (activeExt === '.md') {
+    preferredMdMode = nextMode;
+  }
   modeWysiwygBtn.dataset.active = String(editorMode === 'wysiwyg');
   modeRawBtn.dataset.active = String(editorMode === 'raw');
 }
@@ -527,6 +588,13 @@ statusDraftBtn.addEventListener('click', () => {
 statusPublishedBtn.addEventListener('click', () => {
   if (!activeFrontmatter.draft) return;
   activeFrontmatter.draft = false;
+  syncStatusButtons();
+  isDirty = true;
+  void saveCurrentPost();
+});
+
+statusUnlistedBtn.addEventListener('click', () => {
+  activeFrontmatter.unlisted = !activeFrontmatter.unlisted;
   syncStatusButtons();
   isDirty = true;
   void saveCurrentPost();
@@ -594,7 +662,7 @@ deletePostBtn.addEventListener('click', async () => {
   if (!activeSlug) return;
   const label = activeFrontmatter.draft ? 'draft' : 'published post';
   const confirmed = window.confirm(
-    `Delete ${label} "${activeFrontmatter.title || activeSlug}" (${activeSlug}.md)? This removes the local file.`,
+    `Delete ${label} "${activeFrontmatter.title || activeSlug}" (${activeSlug}${activeExt})? This removes the local file.`,
   );
   if (!confirmed) return;
 
