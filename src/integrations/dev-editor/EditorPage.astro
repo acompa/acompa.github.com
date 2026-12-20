@@ -14,16 +14,32 @@
     />
   </head>
   <body>
-    <div id="editor-app" class="studio" data-layout="split" data-sidebar="open">
+    <div id="editor-app" class="studio" data-layout="split">
       <!-- Top toolbar -->
       <header class="topbar">
         <div class="topbar-left">
-          <button id="toggle-sidebar-btn" class="icon-btn" type="button" title="Toggle posts sidebar (⌘\)">
-            ☰
-          </button>
           <a href="/" class="brand-link" title="Back to site">acompa.net</a>
           <span class="sep">/</span>
-          <span id="current-slug-label" class="slug-label">Loading…</span>
+          <button
+            id="post-switcher-btn"
+            type="button"
+            class="post-switcher-btn"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="post-switcher-popover"
+            title="Switch post (⌘\)"
+          >
+            <span id="current-slug-label" class="post-switcher-label">Loading…</span>
+            <span class="post-switcher-caret" aria-hidden="true">▾</span>
+          </button>
+          <button
+            id="new-post-btn"
+            type="button"
+            class="ghost-btn small new-post-btn"
+            title="New draft"
+          >
+            + New
+          </button>
           <span id="save-status" class="save-status" data-state="idle">Saved</span>
         </div>
 
@@ -57,19 +73,6 @@
 
       <!-- Main studio body -->
       <div class="studio-body">
-        <!-- Left posts sidebar -->
-        <aside class="sidebar" aria-label="Posts">
-          <div class="sidebar-header">
-            <button id="new-post-btn" type="button" class="primary-btn full-width">+ New Draft</button>
-            <div class="filter-row" role="tablist">
-              <button class="filter-btn" type="button" data-filter="all" data-active="true">All</button>
-              <button class="filter-btn" type="button" data-filter="drafts" data-active="false">Drafts</button>
-              <button class="filter-btn" type="button" data-filter="published" data-active="false">Published</button>
-            </div>
-          </div>
-          <ul id="post-list" class="post-sidebar-list"></ul>
-        </aside>
-
         <!-- Workspace: editor + resizable divider + live Astro preview -->
         <div class="workspace" id="workspace">
           <section class="editor-pane" id="editor-pane">
@@ -155,6 +158,25 @@
             </div>
           </section>
         </div>
+      </div>
+
+      <!-- Post switcher popover -->
+      <div id="post-switcher-backdrop" class="post-switcher-backdrop" hidden></div>
+      <div
+        id="post-switcher-popover"
+        class="post-switcher-popover"
+        role="dialog"
+        aria-label="Switch post"
+        hidden
+      >
+        <div class="post-switcher-header">
+          <div class="filter-row" role="tablist">
+            <button class="filter-btn" type="button" data-filter="all" data-active="true">All</button>
+            <button class="filter-btn" type="button" data-filter="drafts" data-active="false">Drafts</button>
+            <button class="filter-btn" type="button" data-filter="published" data-active="false">Published</button>
+          </div>
+        </div>
+        <ul id="post-list" class="post-switcher-list"></ul>
       </div>
 
       <!-- New Draft modal -->

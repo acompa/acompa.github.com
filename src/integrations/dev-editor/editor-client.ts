@@ -30,7 +30,9 @@ type LayoutMode = 'write' | 'split' | 'preview';
 type FilterMode = 'all' | 'drafts' | 'published';
 
 const studioEl = document.getElementById('editor-app')!;
-const toggleSidebarBtn = document.getElementById('toggle-sidebar-btn') as HTMLButtonElement;
+const postSwitcherBtn = document.getElementById('post-switcher-btn') as HTMLButtonElement;
+const postSwitcherPopover = document.getElementById('post-switcher-popover')!;
+const postSwitcherBackdrop = document.getElementById('post-switcher-backdrop')!;
 const currentSlugLabel = document.getElementById('current-slug-label')!;
 const saveStatusEl = document.getElementById('save-status')!;
 const statusDraftBtn = document.getElementById('status-draft-btn') as HTMLButtonElement;
@@ -94,6 +96,7 @@ let filterMode: FilterMode = 'all';
 let crepe: Crepe | null = null;
 let isDirty = false;
 let isSaving = false;
+let postSwitcherOpen = false;
 let autosaveTimer: number | null = null;
 let slugEditedManually = false;
 let suppressEditorEvents = false;
@@ -156,7 +159,26 @@ function syncMetadataInputs() {
   syncStatusButtons();
 }
 
-function renderSidebar() {
+function positionPostSwitcher() {
+  const rect = postSwitcherBtn.getBoundingClientRect();
+  const popoverWidth = Math.min(320, window.innerWidth - 24);
+  const left = Math.min(Math.max(12, rect.left), window.innerWidth - popoverWidth - 12);
+  const top = Math.min(rect.bottom + 6, Math.max(12, window.innerHeight - 160));
+  postSwitcherPopover.style.left = `${left}px`;
+  postSwitcherPopover.style.top = `${top}px`;
+}
+
+function setPostSwitcherOpen(open: boolean) {
+  postSwitcherOpen = open;
+  postSwitcherBtn.setAttribute('aria-expanded', String(open));
+  postSwitcherPopover.hidden = !open;
+  postSwitcherBackdrop.hidden = !open;
+  if (open) {
+    positionPostSwitcher();
+  }
+}
+
+function renderPostList() {
   postListEl.innerHTML = '';
 
   const filtered = posts.filter((post) => {
@@ -180,15 +202,15 @@ function renderSidebar() {
     const li = document.createElement('li');
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'post-sidebar-item';
+    btn.className = 'post-switcher-item';
     btn.dataset.selected = String(post.slug === activeSlug);
 
     const title = document.createElement('span');
-    title.className = 'post-sidebar-title';
+    title.className = 'post-switcher-title';
     title.textContent = post.title || post.slug;
 
     const meta = document.createElement('span');
-    meta.className = 'post-sidebar-meta';
+    meta.className = 'post-switcher-meta';
 
     const dateSpan = document.createElement('span');
     dateSpan.textContent = post.pubDate || '';
@@ -204,6 +226,7 @@ function renderSidebar() {
     btn.appendChild(title);
     btn.appendChild(meta);
     btn.addEventListener('click', () => {
+      setPostSwitcherOpen(false);
       if (post.slug !== activeSlug) {
         void openPost(post.slug);
       }
@@ -221,7 +244,7 @@ async function fetchPostList(): Promise<PostSummary[]> {
   }
   const data = (await res.json()) as { posts: PostSummary[] };
   posts = data.posts;
-  renderSidebar();
+  renderPostList();
   return posts;
 }
 
@@ -413,7 +436,7 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
 
   updateUrlSlug(activeSlug);
   syncMetadataInputs();
-  renderSidebar();
+  renderPostList();
 
   if (editorMode === 'raw') {
     rawEditor.value = activeBody;
@@ -498,15 +521,25 @@ function setLayoutMode(nextLayout: LayoutMode) {
   layoutSplitBtn.dataset.active = String(nextLayout === 'split');
   layoutPreviewBtn.dataset.active = String(nextLayout === 'preview');
   if (nextLayout === 'split') {
-    editorPane.style.flex = '1 1 50%';
-    previewPane.style.flex = '1 1 50%';
+    editorPane.style.flex = '';
+    previewPane.style.flex = '';
   }
 }
 
 // ── Event wiring ──
 
-toggleSidebarBtn.addEventListener('click', () => {
-  studioEl.dataset.sidebar = studioEl.dataset.sidebar === 'open' ? 'closed' : 'open';
+postSwitcherBtn.addEventListener('click', () => {
+  setPostSwitcherOpen(!postSwitcherOpen);
+});
+
+postSwitcherBackdrop.addEventListener('click', () => {
+  setPostSwitcherOpen(false);
+});
+
+window.addEventListener('resize', () => {
+  if (postSwitcherOpen) {
+    positionPostSwitcher();
+  }
 });
 
 toggleMetaBtn.addEventListener('click', () => {
@@ -550,7 +583,7 @@ for (const btn of filterButtons) {
     for (const b of filterButtons) {
       b.dataset.active = String(b === btn);
     }
-    renderSidebar();
+    renderPostList();
   });
 }
 
@@ -616,6 +649,7 @@ deletePostBtn.addEventListener('click', async () => {
 
 // New draft modal
 newPostBtn.addEventListener('click', () => {
+  setPostSwitcherOpen(false);
   newPostTitleInput.value = '';
   newPostSlugInput.value = '';
   newPostDescriptionInput.value = '';
@@ -682,30 +716,66 @@ newPostForm.addEventListener('submit', async (event) => {
 
 // Resizable split divider
 let draggingSplit = false;
-splitDivider.addEventListener('pointerdown', (e) => {
-  draggingSplit = true;
-  splitDivider.classList.add('dragging');
-  previewIframe.style.pointerEvents = 'none';
-  splitDivider.setPointerCapture(e.pointerId);
-});
-
-splitDivider.addEventListener('pointermove', (e) => {
-  if (!draggingSplit) return;
-  const rect = workspaceEl.getBoundingClientRect();
-  const pct = Math.min(80, Math.max(20, ((e.clientX - rect.left) / rect.width) * 100));
-  editorPane.style.flex = `0 0 ${pct}%`;
-  previewPane.style.flex = `1 1 ${100 - pct}%`;
-});
+let activeSplitPointerId: number | null = null;
 
 const stopSplitDrag = () => {
   if (!draggingSplit) return;
   draggingSplit = false;
   splitDivider.classList.remove('dragging');
-  previewIframe.style.pointerEvents = '';
+  workspaceEl.classList.remove('resizing');
+  if (activeSplitPointerId !== null) {
+    try {
+      if (splitDivider.hasPointerCapture(activeSplitPointerId)) {
+        splitDivider.releasePointerCapture(activeSplitPointerId);
+      }
+    } catch {
+      // Ignore if pointer capture was already released
+    }
+    activeSplitPointerId = null;
+  }
 };
 
-splitDivider.addEventListener('pointerup', stopSplitDrag);
-splitDivider.addEventListener('pointercancel', stopSplitDrag);
+splitDivider.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  draggingSplit = true;
+  activeSplitPointerId = e.pointerId;
+  splitDivider.classList.add('dragging');
+  workspaceEl.classList.add('resizing');
+  try {
+    splitDivider.setPointerCapture(e.pointerId);
+  } catch {
+    // Fallback to window listeners below
+  }
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!draggingSplit) return;
+  if (activeSplitPointerId !== null && e.pointerId !== activeSplitPointerId) return;
+  if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+    stopSplitDrag();
+    return;
+  }
+  const rect = workspaceEl.getBoundingClientRect();
+  const dividerWidth = splitDivider.getBoundingClientRect().width || 5;
+  const available = rect.width - dividerWidth;
+  if (available <= 0) return;
+  const minPx = Math.min(280, available * 0.2);
+  const editorWidthPx = Math.min(available - minPx, Math.max(minPx, e.clientX - rect.left));
+  const pct = (editorWidthPx / available) * 100;
+  editorPane.style.flex = `0 0 ${pct}%`;
+  previewPane.style.flex = '1 1 0';
+});
+
+splitDivider.addEventListener('lostpointercapture', stopSplitDrag);
+window.addEventListener('pointerup', stopSplitDrag);
+window.addEventListener('pointercancel', stopSplitDrag);
+window.addEventListener('blur', stopSplitDrag);
+
+splitDivider.addEventListener('dblclick', () => {
+  editorPane.style.flex = '';
+  previewPane.style.flex = '';
+});
 
 // Keyboard shortcuts
 window.addEventListener('keydown', (e) => {
@@ -714,7 +784,11 @@ window.addEventListener('keydown', (e) => {
     void saveCurrentPost();
   } else if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
     e.preventDefault();
-    studioEl.dataset.sidebar = studioEl.dataset.sidebar === 'open' ? 'closed' : 'open';
+    setPostSwitcherOpen(!postSwitcherOpen);
+  } else if (e.key === 'Escape' && postSwitcherOpen) {
+    e.preventDefault();
+    setPostSwitcherOpen(false);
+    postSwitcherBtn.focus();
   }
 });
 
