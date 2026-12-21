@@ -32,8 +32,8 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
 ---
 <figure class="swt-figure swt-refs">
   <ul class="swt-legend" aria-hidden="true">
-    <li><span class="swt-swatch swt-swatch-dot" style="background: var(--swt-blue)"></span>Mean judge score 0.85 or above</li>
-    <li><span class="swt-swatch swt-swatch-dot" style="background: var(--swt-orange)"></span>Below 0.85</li>
+    <li><span class="swt-swatch swt-swatch-dot swt-swatch-hollow"></span>Mean judge score 0.85 or above</li>
+    <li><span class="swt-swatch swt-swatch-dot swt-swatch-strong"></span>Below 0.85</li>
     <li><span class="swt-swatch swt-swatch-dash"></span>Pass line (judge score 0.85)</li>
   </ul>
   <div
@@ -165,11 +165,10 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
     const spots = place(pts, sx, sy, { x0: fx0 + R + 1, x1: fx1 - R - 1, y0: R + 2, y1: fy1 - R - 1 }, payload.pass);
     const marks: SVGCircleElement[] = pts.map((p, i) => {
       const c = svgEl('circle', {
-        class: 'swt-pt',
+        class: `swt-pt ${p.mean >= payload.pass ? 'swt-pt-hollow' : 'swt-pt-strong'}`,
         cx: spots[i].x.toFixed(1),
         cy: spots[i].y.toFixed(1),
         r: R,
-        fill: p.mean >= payload.pass ? 'var(--swt-blue)' : 'var(--swt-orange)',
         role: 'img',
       }, svg);
       c.setAttribute('aria-label', `${p.task}: test ${fmt(p.test)}, judge ${fmt(p.a)} and ${fmt(p.b)}, mean ${fmtMean(p.mean)}`);

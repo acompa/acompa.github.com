@@ -1,14 +1,9 @@
 .swt-figure {
-  --swt-blue: #257de0;
-  --swt-orange: #f47230;
+  /* Brand red from the site's --accent, a lighter tint of it, and a neutral; all follow the site's dark mode. */
+  --swt-strong: var(--accent);
+  --swt-soft: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  --swt-neutral: color-mix(in srgb, var(--text-muted) 75%, var(--bg));
   margin: 2.25rem 0;
-}
-
-@media (prefers-color-scheme: dark) {
-  .swt-figure {
-    --swt-blue: #338ced;
-    --swt-orange: #e76624;
-  }
 }
 
 .swt-legend {
@@ -39,6 +34,24 @@
 
 .swt-swatch-dot {
   border-radius: 50%;
+}
+
+.swt-swatch-zero {
+  background: var(--swt-neutral);
+}
+
+.swt-swatch-strong {
+  background: var(--swt-strong);
+}
+
+.swt-swatch-outline {
+  background: var(--swt-soft);
+  box-shadow: inset 0 0 0 1.5px var(--swt-strong);
+}
+
+.swt-swatch-hollow {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
 }
 
 .swt-swatch-dash {
@@ -122,11 +135,37 @@
   stroke-width: 1.5;
 }
 
+.swt-bar-zero {
+  fill: var(--swt-neutral);
+}
+
+.swt-bar-strong {
+  fill: var(--swt-strong);
+}
+
+.swt-bar-outline {
+  fill: var(--swt-soft);
+  stroke: var(--swt-strong);
+  stroke-width: 1.5;
+}
+
 .swt-pt {
-  stroke: var(--bg);
-  stroke-width: 1.25;
   cursor: pointer;
   outline: none;
+}
+
+/* Below the pass line: solid brand red with a thin surface ring. */
+.swt-pt-strong {
+  fill: var(--swt-strong);
+  stroke: var(--bg);
+  stroke-width: 1.25;
+}
+
+/* At or above the pass line: hollow, in the theme's muted text colour. */
+.swt-pt-hollow {
+  fill: var(--bg);
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
 }
 
 .swt-pt:focus-visible,
@@ -271,4 +310,13 @@
   font-family: 'Overpass Mono', 'Courier New', monospace;
   font-size: 0.74rem;
   white-space: nowrap;
+}
+
+/* Astro tags highlighted code `astro-code`, which the site's `.shiki` dark-mode rule does not match. */
+@media (prefers-color-scheme: dark) {
+  .swt-scroll .astro-code,
+  .swt-scroll .astro-code span {
+    color: var(--shiki-dark) !important;
+    background-color: var(--shiki-dark-bg) !important;
+  }
 }

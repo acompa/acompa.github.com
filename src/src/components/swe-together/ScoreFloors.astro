@@ -36,9 +36,9 @@ const zeroCount = bins[0].entries.length;
 ---
 <figure class="swt-figure swt-floors">
   <ul class="swt-legend" aria-hidden="true">
-    <li><span class="swt-swatch" style="background: var(--text-muted); opacity: 0.45"></span>Exactly 0</li>
-    <li><span class="swt-swatch" style="background: var(--swt-blue)"></span>Credit from regression checks only</li>
-    <li><span class="swt-swatch" style="background: var(--swt-orange)"></span>At least some credit from checks that should have required the fix, or default credit</li>
+    <li><span class="swt-swatch swt-swatch-zero"></span>Exactly 0</li>
+    <li><span class="swt-swatch swt-swatch-outline"></span>Credit from regression checks only</li>
+    <li><span class="swt-swatch swt-swatch-strong"></span>At least some credit from checks that should have required the fix, or default credit</li>
   </ul>
   <div
     class="swt-plot"
@@ -130,13 +130,13 @@ const zeroCount = bins[0].entries.length;
       svgEl('rect', { class: 'swt-hit', x: bandX(i), y: m.top, width: band, height: plotH }, g);
 
       if (i === 0) {
-        svgEl('rect', { x, y: y(yMax), width: barW, height: y(0) - y(yMax), fill: 'var(--text-muted)', 'fill-opacity': 0.45 }, g);
+        svgEl('rect', { x, y: y(yMax), width: barW, height: y(0) - y(yMax), class: 'swt-bar-zero' }, g);
         const by = m.top + plotH * 0.3;
         svgEl('path', { class: 'swt-break', d: `M${x - 2} ${by + 4} L${x + barW / 2} ${by - 2} L${x + barW + 2} ${by + 4}` }, g);
         svgEl('path', { class: 'swt-break', d: `M${x - 2} ${by + 10} L${x + barW / 2} ${by + 4} L${x + barW + 2} ${by + 10}` }, g);
       } else {
-        if (reg) svgEl('rect', { x, y: y(reg), width: barW, height: y(0) - y(reg), fill: 'var(--swt-blue)' }, g);
-        if (other) svgEl('rect', { x, y: y(reg + other), width: barW, height: y(reg) - y(reg + other), fill: 'var(--swt-orange)' }, g);
+        if (reg) svgEl('rect', { x, y: y(reg), width: barW, height: y(0) - y(reg), class: 'swt-bar-outline' }, g);
+        if (other) svgEl('rect', { x, y: y(reg + other), width: barW, height: y(reg) - y(reg + other), class: 'swt-bar-strong' }, g);
       }
       svgEl('rect', { class: 'swt-focus', x: x - 2, y: (total ? y(total) : y(0)) - 2, width: barW + 4, height: (total ? y(0) - y(total) : 0) + 4, fill: 'none', rx: 2 }, g);
       if (total) {
