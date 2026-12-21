@@ -7,7 +7,81 @@ unlisted: true
 ---
 {/* Full outline: https://claude.ai/artifact/BN5SwaF8DEKBZXMaaqgpY4 */}
 
-SWE-Together (Wu et al 2026) is a coding agent benchmark which introduced multi-turn tasks  simulated harness usage through the use of a simulated user meant to impersonate a human developer.
+Earlier this year, my research work at Not Diamond involved auditing multi-turn benchmarks for coding agents. These benchmarks increase the realism of a coding task by mimicking user behavior mined from historical sessions, at the expense of introducing more opportunities for the assessed agent to earn passing grades unfairly.
+
+One of these benchmarks is [SWE-Together](https://togetherbench.com) (Wu et al, 2026), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning XX open-source repositories. (more goes here regarding the design of the benchmark)
+
+This post details several of my findings from auditing the benchmark. Issues span across
+- reference answers, judging rubrics and deterministic tests,
+- design of the simulated user's instructions, and
+- task and environment config leading to unsolvable tasks
+
+In several instances, tasks and environments cannot be solved as constructed; one particular task actually seems to suggest answer leakage in training corpora for several open-weight LLMs.
+
+## Verifying the verifiers
+
+SWE-Together leverages two types of evaluation methods when reviewing coding agent submissions: deterministic testing and agentic judging. The former measures patch correctness using in-environment tests, while the latter scores task correctness against a pre-built rubric of weighted goals. Judge scores are evaluated against a task threshold $\tau = 0.85$ across $pass@1$, $pass^2$ and stable solve rate (SSR):
+
+(add SSR equation in LaTeX here)
+
+My audit started by inspecting two common edge cases with task verifiers:
+1. *Does an empty answer receive a score of 0.0?* If not, scores for an answer to a task has a higher floor than we might expect.
+2. *Does the oracle answer achieve a perfect score?* If not, scores for an answer could have a lower ceiling than we might expect.
+
+In the case of benchmarks with threshold-based pass heuristics - like SWE-Together - any limitations on potential scores can lead to unintended task outcomes. (We'll see more of this later in the post.)
+
+### Imbalance in deterministic testing
+
+My audit identified 34 tasks where an empty answer is assigned a non-zero score by deterministic tests. On seven of these tasks, a no-op answer passes more than 50% of the deterministic checks. On the tail end, two tasks - `agent-swarm-task-4a881b` and `sd-scripts-reg-image-dedup` - achieve correctness scores of 1.0 and 0.9 on hard tests. 
+
+More generally, the prevalence of non-zero "no-op" leads to an imbalance in the practical floor for each task's scores:
+
+(add distribution of score floors for all tasks in the benchmark)
+
+A quick inspection suggests 15 of these 34 tasks use tests which operate as regression checks. These sorts of checks were not applied universally across the benchmark's 109 tasks, however. 
+These tests could have been included as pass-to-pass gates, but this would contradict both the live codebase and the 
+
+### Judging reference answers
+
+It's worth restating that the benchmark assigns credit through _judging_ scores, and not deterministic test outcomes. SWE-Together includes reference answers for 93 of the benchmark's 109 tasks, and reports a judge pass rate of 78% using the default threshold $\tau = 0.85$.
+
+The paper traces these pass rates to three different sources:
+
+> First, roughly 35% of the unsatisfied goals are _process_ requirements that the rubric inherits from the recorded session - diagnosing the root cause before editing, answering a follow-up question, or explaining the change to the user - which a final patch cannot express and which therefore penalize _every_ submission, reference and agent alike. Second, a few reference patches incompletely capture work that originally spanned multiple commits or sessions, an extraction-noise artifact of the data pipeline. Third, a small residual reflects genuinely imperfect human solutions — e.g., a session that fixes several code paths but leaves the headline bug, which the judge correctly identifies. Since the same frozen rubric is applied to the reference patch and to every evaluated agent, these shared factors largely affect all submissions alike, and the reference row is best read as a like-for-like reference point under our scoring criteria rather than a strict ceiling on resolvability.
+
+We could assess the validity of the first claim here by freely crediting all process-related goals in rubrics used to judge the reference answers. This alone doesn't improve results for the reference answers, however, as only four of the reference answers flip from a failing score to a passing score.
+
+### Reference answer review
+
+Below, you can see the distribution of reference answer scores plotted as a function of (1) deterministic test scores and (2) judging scores. I reproduced judge scores using Claude Opus 4.6; the displayed number is an average of two judging trials.
+
+(plot of deterministic test scores and judging scores, interactive: on hover, points show task name, exact score values, and max leaderboard reported model + score)
+
+## Verifying `agent-swarm-task-4a881b`
+
+We can review `agent-swarm-task-4a881b` as an example of a task with uninformative correctness checks. An empty answer here achieves 1.0 _by default_. The task asks for one-time schedules:
+
+(insert full prompt for task here, in scrollable code block)
+
+However, the task's verifier consists of [8 fail-to-pass tests] (add links to tests as MD links) which only cover existing scheduling features, so a no-op submission will always be correct.
+
+It's worth noting that - despite this fail-to-pass situation - this task has not been solved by any of the 23 models evaluated [on the public leaderboard](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b). I ran this task locally using Sonnet 5.5 with high effort, and noticed the following:
+
+(add trajectory snippet showing how plan is missing from env)
+
+The absence of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's environment essentially means that the agent must implement one-time scheduling without those details. The task, however, includes four goals which depend on details only found in the plan:
+
+(show the relevant plan section here) 
+
+(show the four goals here)
+
+These four goals are worth 0.44 in total score. Notably, the public leaderboard shows only three trials (out of 46 total, across 23 models) achieving a score above $(1.0 - 0.44 = 0.56)$: two from Claude Opus 5.5, and one from GPT-6 Astra. None of the 23 benchmarked models have passed this task.
+
+## Unsolvable tasks and omitted information
+
+to add
+
+# Outline
 
 ## Opening
 
