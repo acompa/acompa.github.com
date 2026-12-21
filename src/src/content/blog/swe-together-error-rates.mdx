@@ -240,7 +240,7 @@ These four goals are worth 0.44 in total score. Notably, the public leaderboard 
 
 I checked every file, link, plan and issue number in the 109 opening prompts and scripted user turns against each task's image. 32 tasks refer to something the agent cannot get, and in 26 of them a weighted goal depends on it (that dependence is my own reading of each rubric). Ten tasks open with a link to a GitHub issue or pull request that the image's network block makes unreachable. Two desloppify tasks describe existing code that the image does not have.
 
-Five of these tasks are passed by none of the 23 models on the leaderboard:
+On five of these tasks, no model's mean score among the 23 on the leaderboard reaches the pass line:
 
 <Scroll label="Tasks with missing information that no model passes" maxHeight="none">
 
@@ -254,7 +254,7 @@ Five of these tasks are passed by none of the 23 models on the leaderboard:
 
 </Scroll>
 
-Only nine tasks in the whole benchmark have no passing model, so these five are more than half of them.
+A single Grok 4.7 trial did score 1.0 on `pi-mono-auto-cad40af4`, so that task is not strictly unsolvable. Only nine tasks in the whole benchmark have no model whose mean reaches the pass line, so these five are more than half of them.
 
 Missing information does not always make a task unsolvable, though. `pi-mono-auto-a4fca584` is passed by 22 of 23 models even though its issue link is blocked. The information can reach the agent another way: through the simulated user, by inference from the code, or from memorisation. I did not test which.
 
