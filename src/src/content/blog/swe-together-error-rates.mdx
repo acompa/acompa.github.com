@@ -12,9 +12,9 @@ Earlier this year, my research work at Not Diamond involved auditing multi-turn 
 One of these benchmarks is [SWE-Together](https://togetherbench.com) (Wu et al, 2026), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning XX open-source repositories. (more goes here regarding the design of the benchmark)
 
 This post details several of my findings from auditing the benchmark. Issues span across
-- reference answers, judging rubrics and deterministic tests,
-- design of the simulated user's instructions, and
-- task and environment config leading to unsolvable tasks
+1. reference answers, judging rubrics and deterministic tests,
+2. design of the simulated user's instructions, and
+3. task and environment design leading to unsolvable tasks
 
 In several instances, tasks and environments cannot be solved as constructed; one particular task actually seems to suggest answer leakage in training corpora for several open-weight LLMs.
 
@@ -41,7 +41,7 @@ More generally, the prevalence of non-zero "no-op" leads to an imbalance in the 
 A quick inspection suggests 15 of these 34 tasks use tests which operate as regression checks. These sorts of checks were not applied universally across the benchmark's 109 tasks, however. 
 These tests could have been included as pass-to-pass gates, but this would contradict both the live codebase and the 
 
-### Judging reference answers
+### Reference answers with process requirements
 
 It's worth restating that the benchmark assigns credit through _judging_ scores, and not deterministic test outcomes. SWE-Together includes reference answers for 93 of the benchmark's 109 tasks, and reports a judge pass rate of 78% using the default threshold $\tau = 0.85$.
 
@@ -51,7 +51,9 @@ The paper traces these pass rates to three different sources:
 
 We could assess the validity of the first claim here by freely crediting all process-related goals in rubrics used to judge the reference answers. This alone doesn't improve results for the reference answers, however, as only four of the reference answers flip from a failing score to a passing score.
 
-### Reference answer review
+(add scrollable table of affected tasks, where only 4 tasks flip fully due to process requirements and the others do not)
+
+### Exploring reference answers
 
 Below, you can see the distribution of reference answer scores plotted as a function of (1) deterministic test scores and (2) judging scores. I reproduced judge scores using Claude Opus 4.6; the displayed number is an average of two judging trials.
 
@@ -59,17 +61,19 @@ Below, you can see the distribution of reference answer scores plotted as a func
 
 ## Verifying `agent-swarm-task-4a881b`
 
-We can review `agent-swarm-task-4a881b` as an example of a task with uninformative correctness checks. An empty answer here achieves 1.0 _by default_. The task asks for one-time schedules:
+Here, I'll review `agent-swarm-task-4a881b` ([leaderboard link]())as an example of a task with uninformative correctness checks. Interestingly, the task also suffers from design issues which render it unsolvable in its current form.
+
+The task asks for one-time schedules:
 
 (insert full prompt for task here, in scrollable code block)
 
-However, the task's verifier consists of [8 fail-to-pass tests] (add links to tests as MD links) which only cover existing scheduling features, so a no-op submission will always be correct.
+An empty answer here achieves 1.0 _by default_. Specifically, the task's verifier consists of [8 fail-to-pass tests] (add links to tests as MD links) which only cover existing scheduling features, so a no-op submission will always be correct.
 
-It's worth noting that - despite this fail-to-pass situation - this task has not been solved by any of the 23 models evaluated [on the public leaderboard](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b). I ran this task locally using Sonnet 5.5 with high effort, and noticed the following:
+It's worth noting that - despite this fail-to-pass situation - this task has not been solved by any of the 23 models evaluated [on the public leaderboard](agent-4a881b). Out of curiosity, I ran this task locally using Sonnet 5.5 with high effort, and noticed the following:
 
 (add trajectory snippet showing how plan is missing from env)
 
-The absence of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's environment essentially means that the agent must implement one-time scheduling without those details. The task, however, includes four goals which depend on details only found in the plan:
+The absence of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's environment leads the agent to implement one-time scheduling without those details. However, the judge rubric includes four goals which depend on details only found in the plan:
 
 (show the relevant plan section here) 
 
@@ -80,6 +84,8 @@ These four goals are worth 0.44 in total score. Notably, the public leaderboard 
 ## Unsolvable tasks and omitted information
 
 to add
+
+## [tbd] User simulation discussion
 
 # Outline
 
@@ -157,3 +163,5 @@ to add
 - **Claim:** four checks: the reference scores 1, doing nothing scores 0, judge repeatability is reported, and the two graders are reconciled per task.
 - **Numbers:** the 26 clean tasks as a starting subset.
 - **Exhibit:** link to the per-task table.
+
+[agent-4a881b]: https://togetherbench.com/task.html?id=agent-swarm-task-4a881b
