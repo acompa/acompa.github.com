@@ -1,0 +1,274 @@
+.swt-figure {
+  --swt-blue: #257de0;
+  --swt-orange: #f47230;
+  margin: 2.25rem 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .swt-figure {
+    --swt-blue: #338ced;
+    --swt-orange: #e76624;
+  }
+}
+
+.swt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.prose .swt-legend li {
+  margin: 0;
+}
+
+.swt-swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.4rem;
+  border-radius: 2px;
+  vertical-align: -0.05rem;
+}
+
+.swt-swatch-dot {
+  border-radius: 50%;
+}
+
+.swt-swatch-dash {
+  width: 1.1rem;
+  height: 0;
+  border-radius: 0;
+  border-top: 1.5px dashed var(--text);
+  vertical-align: 0.2rem;
+}
+
+.swt-plot {
+  position: relative;
+  width: 100%;
+  min-height: 12rem;
+}
+
+.swt-plot svg {
+  display: block;
+  overflow: visible;
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.swt-plot svg:focus {
+  outline: none;
+}
+
+.swt-tick {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.swt-axis-title {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.swt-count {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.swt-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.swt-baseline {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.swt-passline {
+  stroke: var(--text);
+  stroke-width: 1.25;
+  stroke-dasharray: 5 4;
+  opacity: 0.7;
+}
+
+.swt-passtick {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.swt-mark {
+  cursor: pointer;
+  outline: none;
+}
+
+.swt-mark .swt-hit {
+  fill: transparent;
+}
+
+.swt-mark:focus-visible .swt-focus,
+.swt-mark.swt-active .swt-focus {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.swt-pt {
+  stroke: var(--bg);
+  stroke-width: 1.25;
+  cursor: pointer;
+  outline: none;
+}
+
+.swt-pt:focus-visible,
+.swt-pt.swt-active {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.swt-break {
+  stroke: var(--bg);
+  stroke-width: 3;
+  fill: none;
+}
+
+.swt-tooltip {
+  position: absolute;
+  z-index: 5;
+  max-width: min(20rem, 100%);
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card-bg);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  color: var(--text);
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.swt-tooltip[hidden] {
+  display: none;
+}
+
+.swt-tt-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.swt-tt-line {
+  overflow-wrap: anywhere;
+}
+
+.swt-tt-sub {
+  margin-top: 0.3rem;
+  color: var(--text-muted);
+}
+
+.prose .swt-caption {
+  margin: 0.75rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.swt-details {
+  margin-top: 0.75rem;
+}
+
+.swt-details summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 0.78rem;
+}
+
+.swt-scroll {
+  max-height: var(--swt-max-height, 24rem);
+  margin: 1.25rem 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.swt-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.swt-details .swt-scroll {
+  margin-top: 0.5rem;
+}
+
+.prose .swt-scroll pre {
+  margin: 0;
+  border-radius: 0;
+  overflow: visible;
+  min-width: max-content;
+}
+
+.prose .swt-scroll.swt-wrap pre {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prose .swt-scroll > p,
+.prose .swt-details > p {
+  margin: 0.75rem;
+  font-size: 0.95rem;
+}
+
+.swt-scroll table,
+.swt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.swt-scroll th,
+.swt-scroll td {
+  padding: 0.35rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.swt-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card-bg);
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.swt-scroll td.swt-num,
+.swt-scroll th.swt-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.swt-scroll td code {
+  white-space: nowrap;
+}
+
+.swt-scroll td.swt-task {
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 0.74rem;
+  white-space: nowrap;
+}

@@ -1,0 +1,17 @@
+---
+import { Code } from 'astro:components';
+import './charts.css';
+import patch from '../../data/swe-together/agent-swarm-task-4a881b.reference.patch?raw';
+
+interface Props {
+  maxHeight?: string;
+}
+
+const { maxHeight = '28rem' } = Astro.props;
+const files = (patch.match(/^diff --git /gm) ?? []).length;
+const added = (patch.match(/^\+(?!\+\+ )/gm) ?? []).length;
+const removed = (patch.match(/^-(?!-- )/gm) ?? []).length;
+---
+<div class="swt-scroll" style={`--swt-max-height: ${maxHeight}`} tabindex="0" role="region" aria-label={`Reference patch: ${files} files, +${added} −${removed}`}>
+  <Code code={patch.trimEnd()} lang="diff" themes={{ light: 'github-light', dark: 'github-dark' }} />
+</div>

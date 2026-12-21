@@ -1,0 +1,214 @@
+---
+import './charts.css';
+import data from '../../data/swe-together/tasks.json';
+
+type Kind = 'regression' | 'other';
+interface Entry { task: string; score: number; kind: Kind | null }
+
+const tasks = data.tasks;
+const notRun = tasks.filter((t) => t.noop === null).map((t) => t.task);
+const ran = tasks.filter((t) => t.noop !== null);
+const kindOf = (credit: string | null): Kind => (credit === 'R' ? 'regression' : 'other');
+
+// Bin 0 holds exact zeros; bins 1..10 cover (0, 0.1], (0.1, 0.2], ... (0.9, 1.0].
+const binOf = (score: number) => (score === 0 ? 0 : Math.ceil(Math.round(score * 100) / 10));
+const bins = Array.from({ length: 11 }, (_, i) => ({
+  index: i,
+  label: i === 0 ? 'Exactly 0' : `Above ${((i - 1) / 10).toFixed(1)}, up to ${(i / 10).toFixed(1)}`,
+  entries: [] as Entry[],
+}));
+for (const t of ran) {
+  const score = t.noop as number;
+  bins[binOf(score)].entries.push({ task: t.task, score, kind: score === 0 ? null : kindOf(t.credit) });
+}
+for (const b of bins) b.entries.sort((a, c) => c.score - a.score || a.task.localeCompare(c.task));
+
+const above = ran.filter((t) => (t.noop as number) > 0);
+const regressionOnly = above.filter((t) => t.credit === 'R').length;
+const tableRows = [...above].sort((a, b) => (b.noop as number) - (a.noop as number) || a.task.localeCompare(b.task));
+const creditLabel: Record<string, string> = {
+  R: 'Regression checks only',
+  V: 'Checks that should have required the fix',
+  B: 'Both',
+  D: 'Regression checks plus default credit',
+};
+const zeroCount = bins[0].entries.length;
+---
+<figure class="swt-figure swt-floors">
+  <ul class="swt-legend" aria-hidden="true">
+    <li><span class="swt-swatch" style="background: var(--text-muted); opacity: 0.45"></span>Exactly 0</li>
+    <li><span class="swt-swatch" style="background: var(--swt-blue)"></span>Credit from regression checks only</li>
+    <li><span class="swt-swatch" style="background: var(--swt-orange)"></span>At least some credit from checks that should have required the fix, or default credit</li>
+  </ul>
+  <div
+    class="swt-plot"
+    data-swt-floors={JSON.stringify(bins)}
+    role="group"
+    aria-label={`Histogram of do-nothing test scores for ${ran.length} tasks. ${zeroCount} score exactly 0 and ${above.length} score above 0. Use arrow keys to move between bars.`}
+  ></div>
+  <figcaption class="swt-caption">
+    Test score with no changes, for the {ran.length} tasks that ran; 3 of 109 tasks could not run in our setup
+    ({notRun.join(', ')}). The bar at exactly 0 has its own column and is cut short: it holds {zeroCount} tasks.
+    The other bins are 0.1 wide and include their upper bound. Of the {above.length} tasks above 0,
+    {regressionOnly} get credit from regression checks only and {above.length - regressionOnly} get at least some
+    from checks that should have required the fix, or default credit. Hover, tap or focus a bar to list its tasks;
+    arrow keys move between bars.
+  </figcaption>
+  <details class="swt-details">
+    <summary>Data: the {above.length} tasks that score above 0 with no changes</summary>
+    <div class="swt-scroll" tabindex="0" role="region" aria-label="Do-nothing scores above 0">
+      <table>
+        <thead>
+          <tr><th>Task</th><th class="swt-num">Score</th><th>Where the credit comes from</th></tr>
+        </thead>
+        <tbody>
+          {tableRows.map((t) => (
+            <tr>
+              <td class="swt-task">{t.task}</td>
+              <td class="swt-num">{(t.noop as number).toFixed(2)}</td>
+              <td>{creditLabel[t.credit as string]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>{zeroCount} tasks score exactly 0: {bins[0].entries.map((e) => e.task).join(', ')}.</p>
+    </div>
+  </details>
+</figure>
+
+<script>
+  import { createTooltip, svgEl, fmt, wireMarks } from './tooltip';
+
+  interface Entry { task: string; score: number; kind: 'regression' | 'other' | null }
+  interface Bin { index: number; label: string; entries: Entry[] }
+
+  const ZERO_LIST_LIMIT = 10;
+
+  function render(host: HTMLElement, bins: Bin[], state: { focus: number; dispose?: () => void }) {
+    state.dispose?.();
+    host.querySelector('svg')?.remove();
+    host.querySelector('.swt-tooltip')?.remove();
+
+    const width = host.clientWidth;
+    const narrow = width < 520;
+    const m = { top: 22, right: 6, bottom: 46, left: 30 };
+    const plotH = narrow ? 190 : 230;
+    const height = m.top + plotH + m.bottom;
+    const innerW = width - m.left - m.right;
+    const gap = narrow ? 8 : 14;
+    const band = (innerW - gap) / bins.length;
+    const barW = Math.max(6, band * 0.74);
+    const bandX = (i: number) => m.left + i * band + (i > 0 ? gap : 0);
+
+    const rest = bins.slice(1).map((b) => b.entries.length);
+    const yMax = Math.max(4, Math.ceil((Math.max(...rest) * 1.2) / 2) * 2);
+    const y = (v: number) => m.top + plotH - (Math.min(v, yMax) / yMax) * plotH;
+
+    const svg = svgEl('svg', { width, height, viewBox: `0 0 ${width} ${height}` });
+    host.prepend(svg);
+
+    const step = yMax <= 8 ? 2 : yMax <= 16 ? 4 : 5;
+    for (let v = 0; v <= yMax; v += step) {
+      svgEl('line', { class: v === 0 ? 'swt-baseline' : 'swt-grid', x1: m.left, x2: width - m.right, y1: y(v), y2: y(v) }, svg);
+      const t = svgEl('text', { class: 'swt-tick', x: m.left - 6, y: y(v) + 4, 'text-anchor': 'end' }, svg);
+      t.textContent = String(v);
+    }
+
+    const marks: SVGGElement[] = [];
+    bins.forEach((bin, i) => {
+      const cx = bandX(i) + band / 2;
+      const x = cx - barW / 2;
+      const g = svgEl('g', { class: 'swt-mark', role: 'img' }, svg);
+      const reg = bin.entries.filter((e) => e.kind === 'regression').length;
+      const other = bin.entries.filter((e) => e.kind === 'other').length;
+      const total = bin.entries.length;
+      const summary =
+        i === 0
+          ? `${total} tasks score exactly 0`
+          : `${bin.label}: ${total} task${total === 1 ? '' : 's'}, ${reg} regression only, ${other} other`;
+      g.setAttribute('aria-label', summary);
+      svgEl('rect', { class: 'swt-hit', x: bandX(i), y: m.top, width: band, height: plotH }, g);
+
+      if (i === 0) {
+        svgEl('rect', { x, y: y(yMax), width: barW, height: y(0) - y(yMax), fill: 'var(--text-muted)', 'fill-opacity': 0.45 }, g);
+        const by = m.top + plotH * 0.3;
+        svgEl('path', { class: 'swt-break', d: `M${x - 2} ${by + 4} L${x + barW / 2} ${by - 2} L${x + barW + 2} ${by + 4}` }, g);
+        svgEl('path', { class: 'swt-break', d: `M${x - 2} ${by + 10} L${x + barW / 2} ${by + 4} L${x + barW + 2} ${by + 10}` }, g);
+      } else {
+        if (reg) svgEl('rect', { x, y: y(reg), width: barW, height: y(0) - y(reg), fill: 'var(--swt-blue)' }, g);
+        if (other) svgEl('rect', { x, y: y(reg + other), width: barW, height: y(reg) - y(reg + other), fill: 'var(--swt-orange)' }, g);
+      }
+      svgEl('rect', { class: 'swt-focus', x: x - 2, y: (total ? y(total) : y(0)) - 2, width: barW + 4, height: (total ? y(0) - y(total) : 0) + 4, fill: 'none', rx: 2 }, g);
+      if (total) {
+        const label = svgEl('text', { class: 'swt-count', x: cx, y: y(total) - 6, 'text-anchor': 'middle' }, g);
+        label.textContent = String(total);
+      }
+      marks.push(g);
+    });
+
+    // x-axis labels: the zero column, then bin edges.
+    const zeroLabel = svgEl('text', { class: 'swt-tick', x: bandX(0) + band / 2, y: m.top + plotH + 16, 'text-anchor': 'middle' }, svg);
+    zeroLabel.textContent = '= 0';
+    const edgeEvery = band < 30 ? 2 : 1;
+    for (let k = narrow ? edgeEvery : 0; k <= 10; k += edgeEvery) {
+      const ex = bandX(1) + (k * band);
+      svgEl('line', { class: 'swt-baseline', x1: ex, x2: ex, y1: m.top + plotH, y2: m.top + plotH + 4 }, svg);
+      const t = svgEl('text', { class: 'swt-tick', x: ex, y: m.top + plotH + 16, 'text-anchor': 'middle' }, svg);
+      t.textContent = k === 0 ? '0' : k === 10 ? '1' : (k / 10).toFixed(1).replace(/^0/, '');
+    }
+    const xTitle = svgEl('text', { class: 'swt-axis-title', x: bandX(1) + (10 * band) / 2, y: height - 6, 'text-anchor': 'middle' }, svg);
+    xTitle.textContent = 'Test score with no changes';
+        const yTitle = svgEl('text', { class: 'swt-axis-title', x: m.left - 6, y: m.top - 10, 'text-anchor': 'end' }, svg);
+    yTitle.textContent = 'tasks';
+
+    const tooltip = createTooltip(host);
+    const wired = wireMarks(
+      host,
+      svg,
+      marks,
+      (i) => {
+        const bin = bins[i];
+        const total = bin.entries.length;
+        const cx = bandX(i) + band / 2;
+        const top = total ? y(total) : y(0);
+        if (i === 0) {
+          const shown = bin.entries.slice(0, ZERO_LIST_LIMIT).map((e) => e.task);
+          return {
+            content: {
+              title: `Exactly 0: ${total} tasks`,
+              lines: shown,
+              note: `and ${total - shown.length} more; all are listed in the data table below`,
+            },
+            x: cx,
+            y: m.top + plotH * 0.3,
+          };
+        }
+        const lines = bin.entries.map((e) => `${e.task}  ${fmt(e.score)}${e.kind === 'regression' ? '  (regression only)' : ''}`);
+        return {
+          content: { title: `${bin.label}: ${total} task${total === 1 ? '' : 's'}`, lines: lines.length ? lines : ['No tasks'] },
+          x: cx,
+          y: top,
+        };
+      },
+      tooltip,
+      state.focus,
+    );
+    state.dispose = () => {
+      state.focus = wired.current();
+      wired.dispose();
+    };
+  }
+
+  for (const host of document.querySelectorAll<HTMLElement>('[data-swt-floors]')) {
+    const bins = JSON.parse(host.dataset.swtFloors ?? '[]') as Bin[];
+    const state: { focus: number; dispose?: () => void } = { focus: 1 };
+    let lastWidth = 0;
+    const draw = () => {
+      if (host.clientWidth === lastWidth) return;
+      lastWidth = host.clientWidth;
+      render(host, bins, state);
+    };
+    new ResizeObserver(draw).observe(host);
+    draw();
+  }
+</script>

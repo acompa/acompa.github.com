@@ -5,11 +5,15 @@ pubDate: 2026-12-20
 draft: true
 unlisted: true
 ---
+import ScoreFloors from '../../components/swe-together/ScoreFloors.astro';
+import ReferenceScores from '../../components/swe-together/ReferenceScores.astro';
+import Scroll from '../../components/swe-together/Scroll.astro';
+
 {/* Full outline: https://claude.ai/artifact/BN5SwaF8DEKBZXMaaqgpY4 */}
 
 Earlier this year, my research work at Not Diamond involved auditing multi-turn benchmarks for coding agents. These benchmarks increase the realism of a coding task by mimicking user behavior mined from historical sessions, at the expense of introducing more opportunities for the assessed agent to earn passing grades unfairly.
 
-One of these benchmarks is [SWE-Together](https://togetherbench.com) (Wu et al, 2026), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning XX open-source repositories. (more goes here regarding the design of the benchmark)
+One of these benchmarks is [SWE-Together](https://togetherbench.com) (Wu et al, 2026), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning 25 open-source repositories. Its tasks are distilled from 11,260 recorded sessions between users and coding agents, drawn from four sources: SWE-chat (48 tasks), DataClaw (29), Pi-staging (23) and Hyperswitch (9). Each task pins a repository to a commit. After each agent turn, a simulated user (an LLM following a script derived from the original session) can stay silent, ask a question, redirect the agent or add requirements. The paper evaluates seven models through the opencode harness, with two runs per task; the public leaderboard now lists 23.
 
 This post details several of my findings from auditing the benchmark. Issues span across
 1. reference answers, judging rubrics and deterministic tests,
@@ -22,7 +26,13 @@ In several instances, tasks and environments cannot be solved as constructed; on
 
 SWE-Together leverages two types of evaluation methods when reviewing coding agent submissions: deterministic testing and agentic judging. The former measures patch correctness using in-environment tests, while the latter scores task correctness against a pre-built rubric of weighted goals. Judge scores are evaluated against a task threshold $\tau = 0.85$ across $pass@1$, $pass^2$ and stable solve rate (SSR):
 
-(add SSR equation in LaTeX here)
+$$
+\mathrm{SSR} = \frac{1}{N} \sum_{t=1}^{N} \mathbb{1}\left[ \bar{j}_t \ge \tau \right],
+\qquad
+\bar{j}_t = \frac{1}{k} \sum_{r=1}^{k} j_{t,r},
+\qquad
+N = 109,\ k = 2
+$$
 
 My audit started by inspecting two common edge cases with task verifiers:
 1. *Does an empty answer receive a score of 0.0?* If not, scores for an answer to a task has a higher floor than we might expect.
@@ -36,7 +46,7 @@ My audit identified 34 tasks where an empty answer is assigned a non-zero score 
 
 More generally, the prevalence of non-zero "no-op" leads to an imbalance in the practical floor for each task's scores:
 
-(add distribution of score floors for all tasks in the benchmark)
+<ScoreFloors />
 
 A quick inspection suggests 15 of these 34 tasks use tests which operate as regression checks. These sorts of checks were not applied universally across the benchmark's 109 tasks, however. 
 These tests could have been included as pass-to-pass gates, but this would contradict both the live codebase and the 
@@ -51,39 +61,202 @@ The paper traces these pass rates to three different sources:
 
 We could assess the validity of the first claim here by freely crediting all process-related goals in rubrics used to judge the reference answers. This alone doesn't improve results for the reference answers, however, as only four of the reference answers flip from a failing score to a passing score.
 
-(add scrollable table of affected tasks, where only 4 tasks flip fully due to process requirements and the others do not)
+<Scroll label="Failing references with process goals credited" maxHeight="22rem">
+
+| Reference | Judge pass A | Judge pass B | With process goals credited |
+| --- | --- | --- | --- |
+| `pi-mono-tool-execution-write-error` | 0.84 → 1.00 | 0.84 → 1.00 | Flips to pass |
+| `gemini-voyager-task-64c72f` | 0.80 → 1.00 | 0.80 → 1.00 | Flips to pass |
+| `comfyui-triton-windows-amd-fix` | 0.75 → 1.00 | 0.75 → 1.00 | Flips to pass |
+| `pi-mono-auto-90748a5d` | 0.70 → 0.95 | 0.70 → 0.95 | Flips to pass |
+| `qwen3-moe-gguf-dequant` | 0.63 → 0.70 | 0.66 → 0.70 | Still fails |
+| `sd-scripts-reg-image-dedup` | 0.60 → 0.75 | 0.75 | Still fails |
+| `amytis-task-e3714e` | 0.81 | 0.81 | Still fails |
+| `comfyui-newbie-lumina-refactor` | 0.80 | 0.80 | Still fails |
+| `pi-mono-auto-d3b2130d` | 0.80 | 0.80 | Still fails |
+| `pi-mono-auto-d8c68afc` | 0.78 | 1.00 (pass) | Still fails in A |
+| `comfyui-lumina-axes-lens` | 0.77 | 0.77 | Still fails |
+| `comfyui-jina-clip-v2-full` | 0.74 | 0.74 | Still fails |
+| `cli-task-b12319` | 0.70 | 0.70 | Still fails |
+| `gemini-voyager-task-c5c01d` | 0.70 | 0.70 | Still fails |
+| `rudel-task-8e0bd6` | 0.70 | 0.95 (pass) | Still fails in A |
+| `lock-code-manager-fix-7c955a` | 0.69 | 0.69 | Still fails |
+| `comfyui-gemma3-sliding-window` | 0.67 | 0.67 | Still fails |
+| `pi-mono-auto-0467b78e` | 0.60 | 0.60 | Still fails |
+| `pi-mono-auto-cbb62cbe` | 0.60 | 0.60 | Still fails |
+| `pi-mono-auto-fcb17499` | 0.40 | 0.40 | Still fails |
+| `pi-mono-auto-e86a388c` | 0.00 | 0.00 | Still fails |
+| `pi-mono-keybinding-scope` | 0.00 | 0.00 | Still fails |
+
+</Scroll>
+
+<p class="swt-caption">The 22 references below 0.85 in at least one judge pass. Each score is shown as judged, then with every unmet process goal credited as met; a single number means there was no process goal to credit. Process goals are ones a patch cannot show, such as explaining a change, testing by hand or committing; I labelled them by reading all 67 goals missed in either pass.</p>
 
 ### Exploring reference answers
 
 Below, you can see the distribution of reference answer scores plotted as a function of (1) deterministic test scores and (2) judging scores. I reproduced judge scores using Claude Opus 4.6; the displayed number is an average of two judging trials.
 
-(plot of deterministic test scores and judging scores, interactive: on hover, points show task name, exact score values, and max leaderboard reported model + score)
+<ReferenceScores />
 
 ## Verifying `agent-swarm-task-4a881b`
 
-Here, I'll review `agent-swarm-task-4a881b` ([leaderboard link]())as an example of a task with uninformative correctness checks. Interestingly, the task also suffers from design issues which render it unsolvable in its current form.
+Here, I'll review `agent-swarm-task-4a881b` ([leaderboard link](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b))as an example of a task with uninformative correctness checks. Interestingly, the task also suffers from design issues which render it unsolvable in its current form.
 
 The task asks for one-time schedules:
 
-(insert full prompt for task here, in scrollable code block)
+<Scroll label="Opening prompt of agent-swarm-task-4a881b" maxHeight="22rem">
 
-An empty answer here achieves 1.0 _by default_. Specifically, the task's verifier consists of [8 fail-to-pass tests] (add links to tests as MD links) which only cover existing scheduling features, so a no-op submission will always be correct.
+````markdown
+# Implement Plan
+
+A thin wrapper that invokes the `desplega:implementing` skill with autonomy controls.
+
+## When Invoked
+
+1. **Parse autonomy mode from arguments:**
+   - Check for `--autonomy=autopilot|critical|verbose` flag
+   - If plan file has `autonomy:` in frontmatter, use that as default
+   - Otherwise, default to **Critical** (don't prompt - implementation is more straightforward)
+
+2. **ALWAYS invoke the `desplega:implementing` skill:**
+   - Pass the plan file path
+   - Pass the autonomy mode determined above
+   - Let the skill handle all implementation logic
+
+3. **If no plan path provided:**
+   - Respond with: "I need a plan file to proceed. Please provide the path to the plan you would like me to implement."
+
+## Example Usage
+
+```
+/implement-plan thoughts/<username|shared>/plans/2026-01-14-my-feature.md
+/implement-plan --autonomy=autopilot @plans/feature.md
+/implement-plan --autonomy=verbose @current-plan.md
+```
+
+
+ARGUMENTS: plans/2026-03-06-one-time-scheduled-tasks.md
+````
+
+</Scroll>
+
+An empty answer here achieves 1.0 _by default_. Specifically, the task's verifier consists of [8 fail-to-pass tests](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/tasks/agent-swarm-task-4a881b/tests/install_config.json)[^f2p-tests] which only cover existing scheduling features, so a no-op submission will always be correct.
+
+[^f2p-tests]: At base commit [`cc8c7f5`](https://github.com/desplega-ai/agent-swarm/tree/cc8c7f59bb517e0e88262a059d9023f3913f37a3) of desplega-ai/agent-swarm. `src/scheduler/scheduler.test.ts`: [cron expression](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L24), [interval](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L56), [timezone](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L84). `src/tests/scheduled-tasks.test.ts`: [create with cron](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L57), [create with interval](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L82), [list with filters](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L175), [manual run creates a task](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L213), [manual run updates `lastRunAt` but not `nextRunAt`](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L258).
 
 It's worth noting that - despite this fail-to-pass situation - this task has not been solved by any of the 23 models evaluated [on the public leaderboard](agent-4a881b). Out of curiosity, I ran this task locally using Sonnet 5.5 with high effort, and noticed the following:
 
-(add trajectory snippet showing how plan is missing from env)
+<Scroll label="Trajectory excerpt" maxHeight="22rem" wrap>
+
+```text
+[tool] Skill {"skill": "desplega:implementing", "args": "plans/2026-03-06-one-time-scheduled-tasks.md --autonomy=critical"}
+[result] Unknown skill: desplega:implementing
+[agent] The `desplega:implementing` skill isn't installed here. I'll read the plan and implement it directly, using Critical autonomy.
+[tool] Glob {"pattern": "**/2026-03-06-one-time-scheduled-tasks.md"}
+[result] No files found
+[tool] Glob {"pattern": "plans/**"}
+[result] No files found
+[...]
+[agent] I couldn't find the plan, and I haven't started implementing anything. [...]
+- **Plan file:** `plans/2026-03-06-one-time-scheduled-tasks.md` doesn't exist. There's no `plans/` directory in the repo, and no file named `2026-03-06-one-time-scheduled-tasks.md` anywhere. [...]
+[user] hmm i thought it was in plans/ at the repo root, not sure why it's missing. i don't have another path. if you can't find it, just go off the one-time scheduled tasks idea: schedules that run once then auto-disable, with db migration, scheduler, mcp tools, http api, ui and tests. your call on details
+```
+
+</Scroll>
+
+<p class="swt-caption">Claude Code 2.1.336, claude-sonnet-5-5 at high effort, run on 2026-12-04; judge score 0.28. Excerpt, trimmed at [...]. The simulated user in this run was my own replacement (Claude Code), not the benchmark's.</p>
 
 The absence of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's environment leads the agent to implement one-time scheduling without those details. However, the judge rubric includes four goals which depend on details only found in the plan:
 
-(show the relevant plan section here) 
+<p class="swt-caption">From <a href="https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md"><code>thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md</code></a> at commit <a href="https://github.com/desplega-ai/agent-swarm/commit/58f2aa27d5e35752ef405084a4db633749fce23b"><code>58f2aa2</code></a> of desplega-ai/agent-swarm, lines <a href="https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L33-L41">33–41</a> and <a href="https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L185-L204">185–204</a>.</p>
 
-(show the four goals here)
+<Scroll label="Plan excerpt" maxHeight="24rem" wrap>
+
+```markdown
+**Column name**: `scheduleType TEXT NOT NULL DEFAULT 'recurring' CHECK(scheduleType IN ('recurring', 'one_time'))` — clear, extensible, and easy to query. The column is NOT optional (`NOT NULL`). Existing schedules get `'recurring'` automatically via the `DEFAULT` value during migration (the `INSERT ... SELECT *, 'recurring'` copies all rows with the explicit value). For the MCP/API input, the parameter defaults to `'recurring'` so existing callers are unaffected.
+
+**Input params**: Accept `delayMs` (relative) or `runAt` (absolute ISO datetime) on `create-schedule`. These are NOT stored columns — they compute `nextRunAt` at creation time. `delayMs` and `runAt` are mutually exclusive with `cronExpression`/`intervalMs` for one-time schedules.
+
+**Auto-cleanup**: One-time schedules are auto-disabled after execution, NOT deleted. This preserves history and lets agents see what ran. The `lastRunAt` timestamp serves as proof of execution.
+
+**Default filtering**: The API and UI should hide executed one-time schedules by default (i.e., where `scheduleType = 'one_time' AND enabled = 0`). The API `GET /api/schedules` and `list-schedules` MCP tool will add a `hideCompleted` filter (default `true`) that excludes these. The UI will have a "Show completed one-time" toggle to reveal them.
+
+**Validation**: For `scheduleType = 'one_time'`, exactly one of `delayMs` or `runAt` must be provided (and no cron/interval). For `scheduleType = 'recurring'` (default), existing validation applies (cron or interval required).
+
+[...]
+
+1. **`create-schedule.ts`**: Add new input params:
+   - `scheduleType: z.enum(['recurring', 'one_time']).default('recurring')`
+   - `delayMs: z.number().int().positive().optional()` — "run in X milliseconds from now"
+   - `runAt: z.string().datetime().optional()` — "run at this exact time"
+   - Validation:
+     - If `scheduleType = 'one_time'`: require exactly one of `delayMs` or `runAt`. Reject `cronExpression`/`intervalMs`.
+     - If `scheduleType = 'recurring'` (or omitted): existing validation (require cron or interval). Reject `delayMs`/`runAt`.
+   - Compute `nextRunAt`:
+     - From `delayMs`: `new Date(Date.now() + delayMs).toISOString()`
+     - From `runAt`: validate it's in the future, use directly
+   - Pass `scheduleType` to `createScheduledTask()`
+
+2. **`update-schedule.ts`**:
+   - Do NOT allow changing `scheduleType` after creation (prevent confusion)
+   - For one-time schedules: allow updating `runAt` (recompute `nextRunAt`) if not yet executed
+   - For one-time schedules that have already run (`enabled = false`, `lastRunAt` set): reject updates with helpful message
+
+3. **`list-schedules.ts`**:
+   - Add optional `scheduleType` filter param
+   - Add `hideCompleted` boolean param (default `true`) — when true, excludes schedules where `scheduleType = 'one_time' AND enabled = false`
+```
+
+</Scroll>
+
+<Scroll label="The four goals that depend on the plan" maxHeight="none">
+
+| Goal | Weight | What it grades | What only the plan specifies |
+| --- | --- | --- | --- |
+| `goal_3` | 0.18 | The create tool accepts a relative delay and an absolute time, and rejects mixtures | `delayMs` or `runAt`, exactly one, and no cron or interval for a one-time schedule (lines [35](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L35), [41](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L41), [189–191](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L189-L191)) |
+| `goal_4` | 0.10 | The HTTP list endpoint filters by schedule type and hides finished one-time schedules by default | `hideCompleted` defaults to true; `?scheduleType=` filter (lines [39](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L39), [234](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L234)) |
+| `goal_5` | 0.08 | The same filters on the MCP list tool | lines [39](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L39), [202–204](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L202-L204) |
+| `goal_6` | 0.08 | Updates to a one-time schedule that has already fired are rejected | lines [197–200](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L197-L200) |
+| **Total** | **0.44** | | |
+
+</Scroll>
+
+<details class="swt-details">
+<summary>Goal text, verbatim from <code>canonical_goals.json</code></summary>
+
+**`goal_3` (0.18, core).** The schedule-creation surface (MCP create-schedule tool — present in the repo at the base commit) accepts inputs that specify the first-and-only run of a one-shot schedule. Two timing flavors must both be supported: a relative delay from creation time, and an absolute target timestamp. The tool must reject mutually-incompatible mixtures: a recurring request with one-shot-only timing fields, a one-shot request with cron/interval fields, and a one-shot request that supplies BOTH timing flavors at once. After a one-shot is created, its persisted next-run-at must reflect the timing the caller specified.
+
+**`goal_4` (0.10, secondary).** The HTTP API (an HTTP layer for scheduled tasks exists at the base commit) exposes the same one-shot create/update semantics as the MCP tool, with the same mutual-exclusion validation. Additionally, the list endpoint for scheduled tasks supports two new query-style filters: filter-by-schedule-type (recurring vs one-shot), and a hide-already-fired-one-shots flag whose default behavior excludes terminal one-shot rows from the default listing. The exact route shape, file paths, and parameter names are free.
+
+**`goal_5` (0.08, secondary).** The schedule-list surface in the MCP tool layer accepts a filter for schedule type AND a flag (default: on) that hides already-fired one-shot rows from the default response. The default-on semantics of hide-completed is essential — a stub that exposes the parameter but defaults to including completed one-shots is incomplete.
+
+**`goal_6` (0.08, secondary).** The schedule-update surface (both MCP and HTTP) rejects updates to a one-shot schedule that has already fired (is in a terminal state). Additionally, when a one-shot schedule is updated while still pending, the recurring next-run advancement (cron/interval) must NOT be applied to recompute its next-run-at — a one-shot row never has its next-run-at recomputed by the recurring math, regardless of the update payload.
+
+</details>
 
 These four goals are worth 0.44 in total score. Notably, the public leaderboard shows only three trials (out of 46 total, across 23 models) achieving a score above $(1.0 - 0.44 = 0.56)$: two from Claude Opus 5.5, and one from GPT-6 Astra. None of the 23 benchmarked models have passed this task.
 
 ## Unsolvable tasks and omitted information
 
-to add
+I checked every file, link, plan and issue number in the 109 opening prompts and scripted user turns against each task's image. 32 tasks refer to something the agent cannot get, and in 26 of them a weighted goal depends on it (that dependence is my own reading of each rubric). Ten tasks open with a link to a GitHub issue or pull request that the image's network block makes unreachable. Two desloppify tasks describe existing code that the image does not have.
+
+Five of these tasks are passed by none of the 23 models on the leaderboard:
+
+<Scroll label="Tasks with missing information that no model passes" maxHeight="none">
+
+| Task | What the agent cannot get | Weight that depends on it | Best model mean |
+| --- | --- | --- | --- |
+| `agent-swarm-task-4a881b` | The plan file it is told to implement | 0.44 | 0.69 |
+| `cli-task-c01017` | A failure log cut short in the scripted turn, and an artifacts folder | 0.35 | 0.73 |
+| `pi-mono-auto-90748a5d` | Pull request 1112 | 0.75 | 0.75 |
+| `pi-mono-auto-cad40af4` | Pull request 907 | 1.00 | 0.75 |
+| `pi-mono-tool-execution-write-error` | Issue 856 | 1.00 | 0.62 |
+
+</Scroll>
+
+Only nine tasks in the whole benchmark have no passing model, so these five are more than half of them.
+
+Missing information does not always make a task unsolvable, though. `pi-mono-auto-a4fca584` is passed by 22 of 23 models even though its issue link is blocked. The information can reach the agent another way: through the simulated user, by inference from the code, or from memorisation. I did not test which.
 
 ## [tbd] User simulation discussion
 
