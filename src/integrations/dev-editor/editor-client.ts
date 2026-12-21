@@ -4,7 +4,6 @@ import '@milkdown/crepe/theme/frame.css';
 import 'katex/dist/katex.min.css';
 import './editor.css';
 
-let hmrReloadSeq = 0;
 let hmrRefreshTimer: number | null = null;
 let saveFallbackRefreshTimer: number | null = null;
 
@@ -38,7 +37,6 @@ function scheduleHmrPreviewRefresh() {
 if (import.meta.hot) {
   import.meta.hot.on('vite:beforeFullReload', (payload: { path?: string }) => {
     payload.path = '/__editor-prevent-reload.html';
-    hmrReloadSeq += 1;
     scheduleHmrPreviewRefresh();
   });
 }
@@ -140,13 +138,18 @@ let filterMode: FilterMode = 'all';
 let crepe: Crepe | null = null;
 let isDirty = false;
 let isSaving = false;
+let saveQueued = false;
+let activeSavePromise: Promise<boolean> | null = null;
 let editRevision = 0;
+let postSessionId = 0;
+let openRequestId = 0;
 let postSwitcherOpen = false;
 let autosaveTimer: number | null = null;
 let slugEditedManually = false;
 let suppressEditorEvents = false;
 let previewRequestId = 0;
 let previewOverlayTimer: number | null = null;
+const frameLoadCleanups = new WeakMap<HTMLIFrameElement, () => void>();
 
 function todayYmd(): string {
   const now = new Date();
@@ -425,20 +428,70 @@ function clearOverlay() {
   previewOverlay.hidden = true;
 }
 
-function loadFrame(frame: HTMLIFrameElement, url: string, timeoutMs = 4000): Promise<void> {
+function loadFrame(frame: HTMLIFrameElement, url: string, timeoutMs = 4000): Promise<boolean> {
+  const prevCleanup = frameLoadCleanups.get(frame);
+  if (prevCleanup) {
+    prevCleanup();
+  }
+
+  let expectedToken: string | null = null;
+  try {
+    expectedToken = new URL(url, window.location.origin).searchParams.get('_t');
+  } catch {
+    expectedToken = null;
+  }
+
   return new Promise((resolve) => {
     let settled = false;
-    const finish = () => {
+
+    const cleanup = () => {
       if (settled) return;
       settled = true;
       window.clearTimeout(timer);
-      frame.removeEventListener('load', finish);
-      frame.removeEventListener('error', finish);
-      resolve();
+      frame.removeEventListener('load', handleLoad);
+      frame.removeEventListener('error', handleError);
+      if (frameLoadCleanups.get(frame) === cleanup) {
+        frameLoadCleanups.delete(frame);
+      }
     };
-    const timer = window.setTimeout(finish, timeoutMs);
-    frame.addEventListener('load', finish);
-    frame.addEventListener('error', finish);
+
+    const cancel = () => {
+      cleanup();
+      resolve(false);
+    };
+
+    const handleLoad = () => {
+      try {
+        const currentHref = frame.contentWindow?.location.href ?? '';
+        if (!currentHref || currentHref === 'about:blank') {
+          return;
+        }
+        if (expectedToken !== null) {
+          const currentToken = new URL(currentHref).searchParams.get('_t');
+          if (currentToken !== expectedToken) {
+            return;
+          }
+        }
+      } catch {
+        // Ignore cross-origin inspection errors and accept load
+      }
+      cleanup();
+      resolve(true);
+    };
+
+    const handleError = () => {
+      cleanup();
+      resolve(false);
+    };
+
+    const timer = window.setTimeout(() => {
+      cleanup();
+      resolve(false);
+    }, timeoutMs);
+
+    frameLoadCleanups.set(frame, cancel);
+    frame.addEventListener('load', handleLoad);
+    frame.addEventListener('error', handleError);
     frame.src = url;
   });
 }
@@ -463,88 +516,117 @@ async function refreshPreview(
     }
   }, 250);
 
-  if (options.waitForNewRoute) {
-    await waitForPostRoute(slug);
-  } else if ((options.delayMs ?? 0) > 0) {
-    await new Promise((r) => window.setTimeout(r, options.delayMs));
-  }
-
-  if (reqId !== previewRequestId) return;
-
-  const targetFrame = stagingPreviewFrame;
-  const nextUrl = `${targetPath}?__editor_preview=1&_t=${Date.now()}`;
-  await loadFrame(targetFrame, nextUrl);
-
-  if (reqId !== previewRequestId) return;
-
   try {
-    const fontsReady = targetFrame.contentDocument?.fonts?.ready;
-    if (fontsReady) {
-      await Promise.race([
-        fontsReady,
-        new Promise<void>((resolve) => window.setTimeout(resolve, 200)),
-      ]);
+    if (options.waitForNewRoute) {
+      await waitForPostRoute(slug);
+    } else if ((options.delayMs ?? 0) > 0) {
+      await new Promise((r) => window.setTimeout(r, options.delayMs));
     }
-  } catch {
-    // Ignore font readiness errors on unreachable or blank documents
-  }
 
-  if (reqId !== previewRequestId) return;
+    if (reqId !== previewRequestId) return;
 
-  if (samePost) {
+    const targetFrame = stagingPreviewFrame;
+    const nextUrl = `${targetPath}?__editor_preview=1&_t=${Date.now()}`;
+    const loaded = await loadFrame(targetFrame, nextUrl);
+
+    if (reqId !== previewRequestId || !loaded) return;
+
     try {
-      const liveScrollY = activePreviewFrame.contentWindow?.scrollY ?? 0;
-      targetFrame.contentWindow?.scrollTo(0, liveScrollY);
+      const fontsReady = targetFrame.contentDocument?.fonts?.ready;
+      if (fontsReady) {
+        await Promise.race([
+          fontsReady,
+          new Promise<void>((resolve) => window.setTimeout(resolve, 200)),
+        ]);
+      }
     } catch {
-      // Ignore cross-origin or uninitialized iframe errors
+      // Ignore font readiness errors on unreachable or blank documents
+    }
+
+    if (reqId !== previewRequestId) return;
+
+    if (samePost && studioEl.dataset.layout !== 'write') {
+      try {
+        if (activePreviewFrame.contentWindow?.location.pathname === targetPath) {
+          const liveScrollY = activePreviewFrame.contentWindow?.scrollY ?? 0;
+          targetFrame.contentWindow?.scrollTo(0, liveScrollY);
+        }
+      } catch {
+        // Ignore cross-origin or uninitialized iframe errors
+      }
+    }
+
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+
+    if (reqId !== previewRequestId) return;
+
+    const previousActive = activePreviewFrame;
+    activePreviewFrame = targetFrame;
+    stagingPreviewFrame = previousActive;
+    activePreviewPath = targetPath;
+
+    targetFrame.classList.add('is-active');
+    targetFrame.classList.remove('is-staging');
+    targetFrame.removeAttribute('aria-hidden');
+    targetFrame.removeAttribute('tabindex');
+    targetFrame.removeAttribute('inert');
+
+    previousActive.classList.add('is-staging');
+    previousActive.classList.remove('is-active');
+    previousActive.setAttribute('aria-hidden', 'true');
+    previousActive.setAttribute('tabindex', '-1');
+    previousActive.setAttribute('inert', '');
+
+    window.requestAnimationFrame(() => {
+      if (reqId === previewRequestId && stagingPreviewFrame === previousActive) {
+        previousActive.src = 'about:blank';
+      }
+    });
+  } finally {
+    if (reqId === previewRequestId) {
+      clearOverlay();
     }
   }
-
-  await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-
-  if (reqId !== previewRequestId) return;
-
-  const previousActive = activePreviewFrame;
-  activePreviewFrame = targetFrame;
-  stagingPreviewFrame = previousActive;
-  activePreviewPath = targetPath;
-
-  targetFrame.classList.add('is-active');
-  targetFrame.classList.remove('is-staging');
-  targetFrame.removeAttribute('aria-hidden');
-  targetFrame.removeAttribute('tabindex');
-
-  previousActive.classList.add('is-staging');
-  previousActive.classList.remove('is-active');
-  previousActive.setAttribute('aria-hidden', 'true');
-  previousActive.setAttribute('tabindex', '-1');
-
-  clearOverlay();
-
-  window.requestAnimationFrame(() => {
-    if (reqId === previewRequestId && stagingPreviewFrame === previousActive) {
-      previousActive.src = 'about:blank';
-    }
-  });
 }
 
 async function openPost(slug: string, options: { waitForPreview?: boolean } = {}) {
-  if (isDirty && activeSlug) {
-    await saveCurrentPost();
+  const openReq = ++openRequestId;
+
+  if (autosaveTimer !== null) {
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = null;
   }
 
+  if (activeSavePromise) {
+    const saved = await activeSavePromise;
+    if (openReq !== openRequestId) return;
+    if (!saved && isDirty) return;
+  }
+
+  if (isDirty && activeSlug) {
+    const saved = await saveCurrentPost();
+    if (openReq !== openRequestId) return;
+    if (!saved) return;
+  }
+
+  cancelPendingPreviewSync();
+  postSessionId += 1;
   setSaveStatus('saving', 'Loading…');
   const res = await fetch(`/__editor/api/posts/${encodeURIComponent(slug)}`, { cache: 'no-store' });
+  if (openReq !== openRequestId) return;
   if (!res.ok) {
     setSaveStatus('error', 'Load failed');
     return;
   }
 
   const doc = (await res.json()) as PostDocument;
+  if (openReq !== openRequestId) return;
+
   activeSlug = doc.slug;
   activeUrlSlug = doc.urlSlug;
   activeFrontmatter = { ...doc.frontmatter };
   activeBody = doc.body;
+  editRevision = 0;
   isDirty = false;
 
   updateUrlSlug(activeSlug);
@@ -555,6 +637,7 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
     rawEditor.value = activeBody;
   } else {
     await mountMilkdown(activeBody);
+    if (openReq !== openRequestId) return;
   }
 
   setSaveStatus('saved', 'Saved');
@@ -565,15 +648,15 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
   });
 }
 
-async function saveCurrentPost(): Promise<boolean> {
-  if (!activeSlug || isSaving) return false;
+async function runSave(): Promise<boolean> {
+  if (!activeSlug) return false;
   if (autosaveTimer !== null) {
     window.clearTimeout(autosaveTimer);
     autosaveTimer = null;
   }
 
+  const sessionAtStart = postSessionId;
   const savingRevision = editRevision;
-  const hmrSeqBeforeSave = hmrReloadSeq;
   const desiredSlug = metaSlugInput.value.trim() || activeSlug;
   const renamed = desiredSlug !== activeSlug;
   const body = getCurrentBody();
@@ -594,6 +677,9 @@ async function saveCurrentPost(): Promise<boolean> {
     });
 
     const data = (await res.json()) as { ok?: boolean; slug?: string; urlSlug?: string; error?: string };
+    if (sessionAtStart !== postSessionId) {
+      return false;
+    }
     if (!res.ok || !data.ok) {
       setSaveStatus('error', data.error || 'Save failed');
       return false;
@@ -603,7 +689,6 @@ async function saveCurrentPost(): Promise<boolean> {
     activeUrlSlug = data.urlSlug ?? activeSlug;
     updateUrlSlug(activeSlug);
     syncMetadataInputs();
-    await fetchPostList();
     if (editRevision === savingRevision) {
       isDirty = false;
       setSaveStatus('saved', 'Saved');
@@ -614,28 +699,65 @@ async function saveCurrentPost(): Promise<boolean> {
     if (renamed) {
       cancelPendingPreviewSync();
       void refreshPreview(activeUrlSlug, { waitForNewRoute: true, delayMs: 0 });
-    } else if (hmrReloadSeq === hmrSeqBeforeSave) {
+    } else {
       if (saveFallbackRefreshTimer !== null) {
         window.clearTimeout(saveFallbackRefreshTimer);
       }
       const slugToRefresh = activeUrlSlug;
       saveFallbackRefreshTimer = window.setTimeout(() => {
         saveFallbackRefreshTimer = null;
-        if (activeUrlSlug === slugToRefresh) {
+        if (sessionAtStart === postSessionId && activeUrlSlug === slugToRefresh) {
           void refreshPreview(slugToRefresh, { delayMs: 0 });
         }
       }, 700);
     }
+    try {
+      await fetchPostList();
+    } catch {
+      // Save succeeded on disk; keep post-list refresh failure non-fatal
+    }
     return true;
   } catch (err) {
-    setSaveStatus('error', err instanceof Error ? err.message : 'Save failed');
+    if (sessionAtStart === postSessionId) {
+      setSaveStatus('error', err instanceof Error ? err.message : 'Save failed');
+    }
     return false;
   } finally {
     isSaving = false;
-    if (isDirty && autosaveCheckbox.checked) {
+  }
+}
+
+function saveCurrentPost(): Promise<boolean> {
+  if (!activeSlug) return Promise.resolve(false);
+  if (isSaving) {
+    saveQueued = true;
+    return activeSavePromise ?? Promise.resolve(false);
+  }
+
+  const loop = (async () => {
+    let ok = true;
+    do {
+      saveQueued = false;
+      ok = await runSave();
+      if (!ok) {
+        saveQueued = false;
+        break;
+      }
+    } while (saveQueued && activeSlug);
+
+    if (ok && isDirty && autosaveCheckbox.checked && activeSlug) {
       scheduleAutosave();
     }
-  }
+    return ok;
+  })();
+
+  activeSavePromise = loop;
+  void loop.finally(() => {
+    if (activeSavePromise === loop) {
+      activeSavePromise = null;
+    }
+  });
+  return loop;
 }
 
 async function setEditorMode(nextMode: EditorMode) {
@@ -691,18 +813,18 @@ toggleMetaBtn.addEventListener('click', () => {
 });
 
 statusDraftBtn.addEventListener('click', () => {
-  if (activeFrontmatter.draft) return;
+  if (!activeSlug || activeFrontmatter.draft) return;
   activeFrontmatter.draft = true;
   syncStatusButtons();
-  isDirty = true;
+  markDirty();
   void saveCurrentPost();
 });
 
 statusPublishedBtn.addEventListener('click', () => {
-  if (!activeFrontmatter.draft) return;
+  if (!activeSlug || !activeFrontmatter.draft) return;
   activeFrontmatter.draft = false;
   syncStatusButtons();
-  isDirty = true;
+  markDirty();
   void saveCurrentPost();
 });
 
@@ -766,14 +888,28 @@ rawEditor.addEventListener('input', () => {
 });
 
 deletePostBtn.addEventListener('click', async () => {
-  if (!activeSlug) return;
+  const slugToDelete = activeSlug;
+  if (!slugToDelete) return;
   const label = activeFrontmatter.draft ? 'draft' : 'published post';
   const confirmed = window.confirm(
-    `Delete ${label} "${activeFrontmatter.title || activeSlug}" (${activeSlug}.md)? This removes the local file.`,
+    `Delete ${label} "${activeFrontmatter.title || slugToDelete}" (${slugToDelete}.md)? This removes the local file.`,
   );
-  if (!confirmed) return;
+  if (!confirmed || activeSlug !== slugToDelete) return;
 
-  const res = await fetch(`/__editor/api/posts/${encodeURIComponent(activeSlug)}`, {
+  if (autosaveTimer !== null) {
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+  }
+  cancelPendingPreviewSync();
+  saveQueued = false;
+  postSessionId += 1;
+  openRequestId += 1;
+
+  if (activeSavePromise) {
+    await activeSavePromise;
+  }
+
+  const res = await fetch(`/__editor/api/posts/${encodeURIComponent(slugToDelete)}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
