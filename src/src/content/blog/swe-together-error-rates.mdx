@@ -1,0 +1,85 @@
+---
+title: "Measuring a benchmark's error rates: SWE-Together"
+description: "Known-answer tests on SWE-Together: how often the answer key fails its own exam, and how often doing nothing passes."
+pubDate: 2026-12-20
+draft: true
+unlisted: true
+---
+{/* Full outline: https://claude.ai/artifact/BN5SwaF8DEKBZXMaaqgpY4 */}
+
+SWE-Together (Wu et al 2026) is a coding agent benchmark which introduced multi-turn tasks  simulated harness usage through the use of a simulated user meant to impersonate a human developer.
+
+## Opening
+
+- **Claim:** two tasks can be passed by doing nothing, and about one answer key in four fails its own exam.
+- **Numbers:** agent-swarm-task-4a881b 1.0 and sd-scripts-reg-image-dedup 0.90 untouched; 22 of 93 references below 0.85.
+- **Exhibit:** none, or the funnel as a teaser.
+
+## What SWE-Together is
+
+- **Claim:** two graders, deterministic tests per task and an LLM judge scoring a weighted rubric; the leaderboard ranks by the judge at a flat 0.85; credit the authors for publishing trial-level scores.
+- **Numbers:** 109 tasks, 23 models, pass line 0.85.
+- **Exhibit:** small diagram of the two graders.
+
+## Method: known-answer tests
+
+- **Claim:** run a positive control (the reference) and a negative control (no changes) through upstream's own code at a pinned commit, with upstream's judge model.
+- **Numbers:** upstream e9ce8cf, Opus 4.6 judge, two judge passes, 93 references, 109 do-nothing runs.
+- **Exhibit:** callout box listing the departures from upstream.
+
+## False negatives: the answer key against the judge
+
+- **Claim:** the judge fails a quarter of the references and gives only 60% a perfect score.
+- **Numbers:** 60.2% perfect [50.1, 69.6]; 23.7% below 0.85 [16.2, 33.2]; 65 unmet goals: 17 core, 13 important, 32 secondary, 3 polish; 13 references miss a core goal; 2 references score 0 in both passes.
+- **Exhibit:** score distribution of references; one or two worked examples.
+
+## The answer key against the tests
+
+- **Claim:** fewer than half the references fully pass the tests shipped with their own task, and most of the lost score is the benchmark's fault, not the reference's; cover every way a reference misses 1.0.
+- **Numbers:** 41 of 91 at 1.0, 45.1% [35.2, 55.3]; 8 at 0. Of 93 references, 52 miss 1.0 and lose 28.6 points in total; 87% benchmark-side; fixing everything except the references would cut the loss from 28.6 to 3.8; none of it is from the Bun emulation issue.
+- **Exhibit:** same distribution chart, second series; stacked bar of lost points by cause with a per-task table filterable by cause. Source: https://claude.ai/artifact/DFms5BHzEV554ikn6tfrja
+
+| Cause | Points lost | Share | Tasks touched | What goes wrong |
+| --- | --- | --- | --- | --- |
+| Verifier bugs | 11.9 | 42% | 33 | Score arithmetic that caps below 1.0 in 19 tasks (double scaling to a 0.76 ceiling, weights summing under 1, gate IDs never written); test names that cannot match the runner's output (8 tasks); checks that cannot pass (11 tasks); six references pass every gate and still score under 1.0. |
+| Image and network | 5.8 | 20% | 11 | Image lacks a tool the tests call (hyperswitch-9430: 0 without python3, 1.0 with it); DNS seal blocks a host the tests need. |
+| Reference defects | 3.8 | 13% | 9 | Exported patch lost edits (3 tasks); session code wrong or unfinished (6 tasks); only qwen3-moe-gguf-dequant loses to the reference alone. |
+| Unstated requirements | 3.0 | 10% | 7 | |
+| Over-strict gates | 2.1 | 7% | 11 | |
+| test.sh not executable | 2.0 | 7% | 2 | Mode 100644; arr-monitor-add-processes-flag scores 1.0 as root. |
+
+## False positives: doing nothing
+
+- **Claim:** a third of tasks pay out on the tests for no work; state plainly that the judge gives 0 here by construction, so this is about the tests.
+- **Numbers:** 34 of 106 above 0, 32.1% [24.0, 41.5]; 7 at 0.5 or above; 2 at 0.85 or above.
+- **Exhibit:** strip plot of do-nothing scores.
+
+## The two graders disagree
+
+- **Claim:** on the same reference, judge and tests agree little better than chance; the judge agrees with itself, and less with another judge model.
+- **Numbers:** 2x2: 38, 31, 3, 19; kappa 0.29 against tests, 0.94 pass A against B, 0.69 Opus 4.6 against 5.5; 11 of 91 change side between judge models; 3 references flip between runs.
+- **Exhibit:** interactive 2x2 that lists the tasks in each cell.
+
+## The funnel
+
+- **Claim:** only 26 of 109 tasks have every signal agreeing.
+- **Numbers:** 109, 93 with a reference, 71 pass the judge twice, 38 also perfect on tests, 26 also 0 for doing nothing; 23.9% [16.8, 32.7].
+- **Exhibit:** the funnel, with filters the reader can toggle.
+
+## What this does to the leaderboard
+
+- **Claim:** with judge sensitivity near 0.76 on the answer key, observed pass rates understate true ones, and neighbors were never separable; present the correction as an illustration.
+- **Numbers:** Rogan-Gladen: observed divided by 0.76 when specificity is 1; flat 0.85 makes a secondary goal mandatory in 44 tasks, 14 pass only at 1.0, 17 pass with a core goal missed; 1 of 22 adjacent pairs separable.
+- **Exhibit:** calculator with sensitivity and specificity sliders over the public leaderboard.
+
+## Limits
+
+- **Claim:** the controls are extreme cases and not human grading; some reference failures are bad references (13% of the points lost on tests, across 9 tasks).
+- **Numbers:** n = 93, intervals about 9 points wide each side; local Docker in place of E2B; 38 images with a swapped Bun build; rates on untouched tasks: 16.1% and 34.3%.
+- **Exhibit:** short list.
+
+## What a benchmark should ship
+
+- **Claim:** four checks: the reference scores 1, doing nothing scores 0, judge repeatability is reported, and the two graders are reconciled per task.
+- **Numbers:** the 26 clean tasks as a starting subset.
+- **Exhibit:** link to the per-task table.
