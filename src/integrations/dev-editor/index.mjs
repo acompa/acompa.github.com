@@ -15,7 +15,7 @@ export default function devEditor() {
   return {
     name: 'acompa-dev-editor',
     hooks: {
-      'astro:config:setup'({ command, config, injectRoute, updateConfig }) {
+      'astro:config:setup'({ command, config, injectRoute, injectScript, updateConfig }) {
         if (command !== 'dev') {
           return;
         }
@@ -28,6 +28,20 @@ export default function devEditor() {
           pattern: '/editor',
           entrypoint: path.join(__dirname, 'EditorPage.astro'),
         });
+
+        injectScript(
+          'page',
+          `if (import.meta.hot) {
+            const path = window.location.pathname;
+            const isEditorPage = path === '/editor' || path === '/editor/';
+            const isEditorPreview = new URLSearchParams(window.location.search).has('__editor_preview');
+            if (isEditorPage || isEditorPreview) {
+              import.meta.hot.on('vite:beforeFullReload', (payload) => {
+                payload.path = '/__editor-prevent-reload.html';
+              });
+            }
+          }`,
+        );
 
         updateConfig({
           vite: {

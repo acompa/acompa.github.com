@@ -4,6 +4,43 @@ import '@milkdown/crepe/theme/frame.css';
 import 'katex/dist/katex.min.css';
 import './editor.css';
 
+let hmrRefreshTimer: number | null = null;
+let saveFallbackRefreshTimer: number | null = null;
+
+function cancelPendingPreviewSync() {
+  if (hmrRefreshTimer !== null) {
+    window.clearTimeout(hmrRefreshTimer);
+    hmrRefreshTimer = null;
+  }
+  if (saveFallbackRefreshTimer !== null) {
+    window.clearTimeout(saveFallbackRefreshTimer);
+    saveFallbackRefreshTimer = null;
+  }
+}
+
+function scheduleHmrPreviewRefresh() {
+  if (saveFallbackRefreshTimer !== null) {
+    window.clearTimeout(saveFallbackRefreshTimer);
+    saveFallbackRefreshTimer = null;
+  }
+  if (hmrRefreshTimer !== null) {
+    window.clearTimeout(hmrRefreshTimer);
+  }
+  hmrRefreshTimer = window.setTimeout(() => {
+    hmrRefreshTimer = null;
+    if (activeUrlSlug) {
+      void refreshPreview(activeUrlSlug, { waitForNewRoute: false, delayMs: 0 });
+    }
+  }, 120);
+}
+
+if (import.meta.hot) {
+  import.meta.hot.on('vite:beforeFullReload', (payload: { path?: string }) => {
+    payload.path = '/__editor-prevent-reload.html';
+    scheduleHmrPreviewRefresh();
+  });
+}
+
 interface PostFrontmatter {
   title: string;
   description: string;
@@ -68,8 +105,13 @@ const previewPane = document.getElementById('preview-pane')!;
 const splitDivider = document.getElementById('split-divider')!;
 const previewUrlEl = document.getElementById('preview-url')!;
 const refreshPreviewBtn = document.getElementById('refresh-preview-btn') as HTMLButtonElement;
-const previewIframe = document.getElementById('preview-iframe') as HTMLIFrameElement;
+const previewIframeA = document.getElementById('preview-iframe-a') as HTMLIFrameElement;
+const previewIframeB = document.getElementById('preview-iframe-b') as HTMLIFrameElement;
 const previewOverlay = document.getElementById('preview-overlay')!;
+
+let activePreviewFrame: HTMLIFrameElement = previewIframeA;
+let stagingPreviewFrame: HTMLIFrameElement = previewIframeB;
+let activePreviewPath: string | null = null;
 
 const newPostDialog = document.getElementById('new-post-dialog') as HTMLDialogElement;
 const newPostForm = document.getElementById('new-post-form') as HTMLFormElement;
@@ -96,11 +138,18 @@ let filterMode: FilterMode = 'all';
 let crepe: Crepe | null = null;
 let isDirty = false;
 let isSaving = false;
+let saveQueued = false;
+let activeSavePromise: Promise<boolean> | null = null;
+let editRevision = 0;
+let postSessionId = 0;
+let openRequestId = 0;
 let postSwitcherOpen = false;
 let autosaveTimer: number | null = null;
 let slugEditedManually = false;
 let suppressEditorEvents = false;
 let previewRequestId = 0;
+let previewOverlayTimer: number | null = null;
+const frameLoadCleanups = new WeakMap<HTMLIFrameElement, () => void>();
 
 function todayYmd(): string {
   const now = new Date();
@@ -337,6 +386,7 @@ function getCurrentBody(): string {
 }
 
 function markDirty() {
+  editRevision += 1;
   isDirty = true;
   setSaveStatus('dirty', 'Unsaved');
   if (autosaveCheckbox.checked) {
@@ -370,68 +420,213 @@ async function waitForPostRoute(slug: string, maxAttempts = 12): Promise<boolean
   return false;
 }
 
-async function refreshPreview(slug: string, waitForNewRoute = false) {
+function clearOverlay() {
+  if (previewOverlayTimer !== null) {
+    window.clearTimeout(previewOverlayTimer);
+    previewOverlayTimer = null;
+  }
+  previewOverlay.hidden = true;
+}
+
+function loadFrame(frame: HTMLIFrameElement, url: string, timeoutMs = 4000): Promise<boolean> {
+  const prevCleanup = frameLoadCleanups.get(frame);
+  if (prevCleanup) {
+    prevCleanup();
+  }
+
+  let expectedToken: string | null = null;
+  try {
+    expectedToken = new URL(url, window.location.origin).searchParams.get('_t');
+  } catch {
+    expectedToken = null;
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+
+    const cleanup = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      frame.removeEventListener('load', handleLoad);
+      frame.removeEventListener('error', handleError);
+      if (frameLoadCleanups.get(frame) === cleanup) {
+        frameLoadCleanups.delete(frame);
+      }
+    };
+
+    const cancel = () => {
+      cleanup();
+      resolve(false);
+    };
+
+    const handleLoad = () => {
+      try {
+        const currentHref = frame.contentWindow?.location.href ?? '';
+        if (!currentHref || currentHref === 'about:blank') {
+          return;
+        }
+        if (expectedToken !== null) {
+          const currentToken = new URL(currentHref).searchParams.get('_t');
+          if (currentToken !== expectedToken) {
+            return;
+          }
+        }
+      } catch {
+        // Ignore cross-origin inspection errors and accept load
+      }
+      cleanup();
+      resolve(true);
+    };
+
+    const handleError = () => {
+      cleanup();
+      resolve(false);
+    };
+
+    const timer = window.setTimeout(() => {
+      cleanup();
+      resolve(false);
+    }, timeoutMs);
+
+    frameLoadCleanups.set(frame, cancel);
+    frame.addEventListener('load', handleLoad);
+    frame.addEventListener('error', handleError);
+    frame.src = url;
+  });
+}
+
+async function refreshPreview(
+  slug: string,
+  options: { waitForNewRoute?: boolean; delayMs?: number } = {},
+) {
   const reqId = ++previewRequestId;
   const targetPath = `/posts/${encodeURIComponent(slug)}/`;
   previewUrlEl.textContent = targetPath;
   openPostLink.href = targetPath;
 
-  let savedScrollY = 0;
-  let samePost = false;
-  try {
-    const currentUrl = previewIframe.contentWindow?.location.pathname;
-    if (currentUrl === targetPath) {
-      samePost = true;
-      savedScrollY = previewIframe.contentWindow?.scrollY ?? 0;
+  const samePost = activePreviewPath === targetPath;
+
+  if (previewOverlayTimer !== null) {
+    window.clearTimeout(previewOverlayTimer);
+  }
+  previewOverlayTimer = window.setTimeout(() => {
+    if (reqId === previewRequestId) {
+      previewOverlay.hidden = false;
     }
-  } catch {
-    // Ignore cross-origin or uninitialized iframe errors
-  }
+  }, 250);
 
-  previewOverlay.hidden = false;
-  if (waitForNewRoute) {
-    await waitForPostRoute(slug);
-  } else {
-    // Brief pause so Astro's content collection watcher finishes ingesting the file write
-    await new Promise((r) => window.setTimeout(r, 180));
-  }
+  try {
+    if (options.waitForNewRoute) {
+      await waitForPostRoute(slug);
+    } else if ((options.delayMs ?? 0) > 0) {
+      await new Promise((r) => window.setTimeout(r, options.delayMs));
+    }
 
-  if (reqId !== previewRequestId) return;
+    if (reqId !== previewRequestId) return;
 
-  const restoreScroll = () => {
-    previewOverlay.hidden = true;
-    if (samePost && savedScrollY > 0) {
+    const targetFrame = stagingPreviewFrame;
+    const nextUrl = `${targetPath}?__editor_preview=1&_t=${Date.now()}`;
+    const loaded = await loadFrame(targetFrame, nextUrl);
+
+    if (reqId !== previewRequestId || !loaded) return;
+
+    try {
+      const fontsReady = targetFrame.contentDocument?.fonts?.ready;
+      if (fontsReady) {
+        await Promise.race([
+          fontsReady,
+          new Promise<void>((resolve) => window.setTimeout(resolve, 200)),
+        ]);
+      }
+    } catch {
+      // Ignore font readiness errors on unreachable or blank documents
+    }
+
+    if (reqId !== previewRequestId) return;
+
+    if (samePost && studioEl.dataset.layout !== 'write') {
       try {
-        previewIframe.contentWindow?.scrollTo(0, savedScrollY);
+        if (activePreviewFrame.contentWindow?.location.pathname === targetPath) {
+          const liveScrollY = activePreviewFrame.contentWindow?.scrollY ?? 0;
+          targetFrame.contentWindow?.scrollTo(0, liveScrollY);
+        }
       } catch {
-        // Ignore
+        // Ignore cross-origin or uninitialized iframe errors
       }
     }
-    previewIframe.removeEventListener('load', restoreScroll);
-  };
 
-  previewIframe.addEventListener('load', restoreScroll);
-  const bust = `?_t=${Date.now()}`;
-  previewIframe.src = `${targetPath}${bust}`;
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+
+    if (reqId !== previewRequestId) return;
+
+    const previousActive = activePreviewFrame;
+    activePreviewFrame = targetFrame;
+    stagingPreviewFrame = previousActive;
+    activePreviewPath = targetPath;
+
+    targetFrame.classList.add('is-active');
+    targetFrame.classList.remove('is-staging');
+    targetFrame.removeAttribute('aria-hidden');
+    targetFrame.removeAttribute('tabindex');
+    targetFrame.removeAttribute('inert');
+
+    previousActive.classList.add('is-staging');
+    previousActive.classList.remove('is-active');
+    previousActive.setAttribute('aria-hidden', 'true');
+    previousActive.setAttribute('tabindex', '-1');
+    previousActive.setAttribute('inert', '');
+
+    window.requestAnimationFrame(() => {
+      if (reqId === previewRequestId && stagingPreviewFrame === previousActive) {
+        previousActive.src = 'about:blank';
+      }
+    });
+  } finally {
+    if (reqId === previewRequestId) {
+      clearOverlay();
+    }
+  }
 }
 
 async function openPost(slug: string, options: { waitForPreview?: boolean } = {}) {
-  if (isDirty && activeSlug) {
-    await saveCurrentPost();
+  const openReq = ++openRequestId;
+
+  if (autosaveTimer !== null) {
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = null;
   }
 
+  if (activeSavePromise) {
+    const saved = await activeSavePromise;
+    if (openReq !== openRequestId) return;
+    if (!saved && isDirty) return;
+  }
+
+  if (isDirty && activeSlug) {
+    const saved = await saveCurrentPost();
+    if (openReq !== openRequestId) return;
+    if (!saved) return;
+  }
+
+  cancelPendingPreviewSync();
+  postSessionId += 1;
   setSaveStatus('saving', 'Loading…');
   const res = await fetch(`/__editor/api/posts/${encodeURIComponent(slug)}`, { cache: 'no-store' });
+  if (openReq !== openRequestId) return;
   if (!res.ok) {
     setSaveStatus('error', 'Load failed');
     return;
   }
 
   const doc = (await res.json()) as PostDocument;
+  if (openReq !== openRequestId) return;
+
   activeSlug = doc.slug;
   activeUrlSlug = doc.urlSlug;
   activeFrontmatter = { ...doc.frontmatter };
   activeBody = doc.body;
+  editRevision = 0;
   isDirty = false;
 
   updateUrlSlug(activeSlug);
@@ -442,19 +637,26 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
     rawEditor.value = activeBody;
   } else {
     await mountMilkdown(activeBody);
+    if (openReq !== openRequestId) return;
   }
 
   setSaveStatus('saved', 'Saved');
-  void refreshPreview(activeUrlSlug, options.waitForPreview ?? false);
+  cancelPendingPreviewSync();
+  void refreshPreview(activeUrlSlug, {
+    waitForNewRoute: options.waitForPreview ?? false,
+    delayMs: 0,
+  });
 }
 
-async function saveCurrentPost(): Promise<boolean> {
+async function runSave(): Promise<boolean> {
   if (!activeSlug) return false;
   if (autosaveTimer !== null) {
     window.clearTimeout(autosaveTimer);
     autosaveTimer = null;
   }
 
+  const sessionAtStart = postSessionId;
+  const savingRevision = editRevision;
   const desiredSlug = metaSlugInput.value.trim() || activeSlug;
   const renamed = desiredSlug !== activeSlug;
   const body = getCurrentBody();
@@ -475,6 +677,9 @@ async function saveCurrentPost(): Promise<boolean> {
     });
 
     const data = (await res.json()) as { ok?: boolean; slug?: string; urlSlug?: string; error?: string };
+    if (sessionAtStart !== postSessionId) {
+      return false;
+    }
     if (!res.ok || !data.ok) {
       setSaveStatus('error', data.error || 'Save failed');
       return false;
@@ -482,19 +687,77 @@ async function saveCurrentPost(): Promise<boolean> {
 
     activeSlug = data.slug ?? desiredSlug;
     activeUrlSlug = data.urlSlug ?? activeSlug;
-    isDirty = false;
     updateUrlSlug(activeSlug);
     syncMetadataInputs();
-    await fetchPostList();
-    setSaveStatus('saved', 'Saved');
-    void refreshPreview(activeUrlSlug, renamed);
+    if (editRevision === savingRevision) {
+      isDirty = false;
+      setSaveStatus('saved', 'Saved');
+    } else {
+      isDirty = true;
+      setSaveStatus('dirty', 'Unsaved');
+    }
+    if (renamed) {
+      cancelPendingPreviewSync();
+      void refreshPreview(activeUrlSlug, { waitForNewRoute: true, delayMs: 0 });
+    } else {
+      if (saveFallbackRefreshTimer !== null) {
+        window.clearTimeout(saveFallbackRefreshTimer);
+      }
+      const slugToRefresh = activeUrlSlug;
+      saveFallbackRefreshTimer = window.setTimeout(() => {
+        saveFallbackRefreshTimer = null;
+        if (sessionAtStart === postSessionId && activeUrlSlug === slugToRefresh) {
+          void refreshPreview(slugToRefresh, { delayMs: 0 });
+        }
+      }, 700);
+    }
+    try {
+      await fetchPostList();
+    } catch {
+      // Save succeeded on disk; keep post-list refresh failure non-fatal
+    }
     return true;
   } catch (err) {
-    setSaveStatus('error', err instanceof Error ? err.message : 'Save failed');
+    if (sessionAtStart === postSessionId) {
+      setSaveStatus('error', err instanceof Error ? err.message : 'Save failed');
+    }
     return false;
   } finally {
     isSaving = false;
   }
+}
+
+function saveCurrentPost(): Promise<boolean> {
+  if (!activeSlug) return Promise.resolve(false);
+  if (isSaving) {
+    saveQueued = true;
+    return activeSavePromise ?? Promise.resolve(false);
+  }
+
+  const loop = (async () => {
+    let ok = true;
+    do {
+      saveQueued = false;
+      ok = await runSave();
+      if (!ok) {
+        saveQueued = false;
+        break;
+      }
+    } while (saveQueued && activeSlug);
+
+    if (ok && isDirty && autosaveCheckbox.checked && activeSlug) {
+      scheduleAutosave();
+    }
+    return ok;
+  })();
+
+  activeSavePromise = loop;
+  void loop.finally(() => {
+    if (activeSavePromise === loop) {
+      activeSavePromise = null;
+    }
+  });
+  return loop;
 }
 
 async function setEditorMode(nextMode: EditorMode) {
@@ -550,18 +813,18 @@ toggleMetaBtn.addEventListener('click', () => {
 });
 
 statusDraftBtn.addEventListener('click', () => {
-  if (activeFrontmatter.draft) return;
+  if (!activeSlug || activeFrontmatter.draft) return;
   activeFrontmatter.draft = true;
   syncStatusButtons();
-  isDirty = true;
+  markDirty();
   void saveCurrentPost();
 });
 
 statusPublishedBtn.addEventListener('click', () => {
-  if (!activeFrontmatter.draft) return;
+  if (!activeSlug || !activeFrontmatter.draft) return;
   activeFrontmatter.draft = false;
   syncStatusButtons();
-  isDirty = true;
+  markDirty();
   void saveCurrentPost();
 });
 
@@ -574,7 +837,8 @@ layoutPreviewBtn.addEventListener('click', () => setLayoutMode('preview'));
 
 saveBtn.addEventListener('click', () => void saveCurrentPost());
 refreshPreviewBtn.addEventListener('click', () => {
-  if (activeUrlSlug) void refreshPreview(activeUrlSlug, false);
+  cancelPendingPreviewSync();
+  if (activeUrlSlug) void refreshPreview(activeUrlSlug, { delayMs: 0 });
 });
 
 for (const btn of filterButtons) {
@@ -624,14 +888,28 @@ rawEditor.addEventListener('input', () => {
 });
 
 deletePostBtn.addEventListener('click', async () => {
-  if (!activeSlug) return;
+  const slugToDelete = activeSlug;
+  if (!slugToDelete) return;
   const label = activeFrontmatter.draft ? 'draft' : 'published post';
   const confirmed = window.confirm(
-    `Delete ${label} "${activeFrontmatter.title || activeSlug}" (${activeSlug}.md)? This removes the local file.`,
+    `Delete ${label} "${activeFrontmatter.title || slugToDelete}" (${slugToDelete}.md)? This removes the local file.`,
   );
-  if (!confirmed) return;
+  if (!confirmed || activeSlug !== slugToDelete) return;
 
-  const res = await fetch(`/__editor/api/posts/${encodeURIComponent(activeSlug)}`, {
+  if (autosaveTimer !== null) {
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+  }
+  cancelPendingPreviewSync();
+  saveQueued = false;
+  postSessionId += 1;
+  openRequestId += 1;
+
+  if (activeSavePromise) {
+    await activeSavePromise;
+  }
+
+  const res = await fetch(`/__editor/api/posts/${encodeURIComponent(slugToDelete)}`, {
     method: 'DELETE',
   });
   if (!res.ok) {

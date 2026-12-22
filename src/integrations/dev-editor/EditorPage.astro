@@ -151,7 +151,19 @@
               </div>
             </div>
             <div class="preview-frame-wrap">
-              <iframe id="preview-iframe" class="preview-iframe" title="Live rendered post preview"></iframe>
+              <iframe
+                id="preview-iframe-a"
+                class="preview-iframe is-active"
+                title="Live rendered post preview"
+              ></iframe>
+              <iframe
+                id="preview-iframe-b"
+                class="preview-iframe is-staging"
+                title="Live rendered post preview"
+                aria-hidden="true"
+                tabindex="-1"
+                inert
+              ></iframe>
               <div id="preview-overlay" class="preview-overlay" hidden>
                 <span>Syncing preview…</span>
               </div>
@@ -189,7 +201,7 @@
           </label>
           <label class="dialog-field">
             <span>Slug (URL: <code>/posts/&lt;slug&gt;/</code>)</span>
-            <input id="new-post-slug" type="text" required pattern="[a-zA-Z0-9][a-zA-Z0-9._-]*" placeholder="notes-on-transformer-attention" />
+            <input id="new-post-slug" type="text" required pattern="[a-zA-Z0-9](?:[a-zA-Z0-9._]|-)*" placeholder="notes-on-transformer-attention" />
           </label>
           <label class="dialog-field">
             <span>Description</span>
