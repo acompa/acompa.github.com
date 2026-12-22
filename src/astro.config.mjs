@@ -1,4 +1,5 @@
 import { defineConfig } from 'astro/config';
+import mdx from '@astrojs/mdx';
 import githubPages from '@astrojs/github-pages';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
@@ -45,7 +46,7 @@ export default defineConfig({
   site: 'https://acompa.net',
   base: '/',
   output: 'static',
-  integrations: [githubPages(), devEditor()],
+  integrations: [mdx(), githubPages(), devEditor()],
   markdown: {
     remarkPlugins: [remarkMath],
     rehypePlugins: [rehypeKatex],

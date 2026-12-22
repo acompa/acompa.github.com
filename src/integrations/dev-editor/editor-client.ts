@@ -41,6 +41,8 @@ if (import.meta.hot) {
   });
 }
 
+type PostExt = '.md' | '.mdx';
+
 interface PostFrontmatter {
   title: string;
   description: string;
@@ -48,15 +50,18 @@ interface PostFrontmatter {
   updatedDate: string;
   heroImage: string;
   draft: boolean;
+  unlisted: boolean;
 }
 
 interface PostSummary extends PostFrontmatter {
   slug: string;
+  ext: PostExt;
   urlSlug: string;
 }
 
 interface PostDocument {
   slug: string;
+  ext: PostExt;
   urlSlug: string;
   frontmatter: PostFrontmatter;
   body: string;
@@ -74,6 +79,7 @@ const currentSlugLabel = document.getElementById('current-slug-label')!;
 const saveStatusEl = document.getElementById('save-status')!;
 const statusDraftBtn = document.getElementById('status-draft-btn') as HTMLButtonElement;
 const statusPublishedBtn = document.getElementById('status-published-btn') as HTMLButtonElement;
+const statusUnlistedBtn = document.getElementById('status-unlisted-btn') as HTMLButtonElement;
 const modeWysiwygBtn = document.getElementById('mode-wysiwyg-btn') as HTMLButtonElement;
 const modeRawBtn = document.getElementById('mode-raw-btn') as HTMLButtonElement;
 const layoutWriteBtn = document.getElementById('layout-write-btn') as HTMLButtonElement;
@@ -96,6 +102,7 @@ const toggleMetaBtn = document.getElementById('toggle-meta-btn') as HTMLButtonEl
 const metaFieldsEl = document.getElementById('meta-fields')!;
 const deletePostBtn = document.getElementById('delete-post-btn') as HTMLButtonElement;
 
+const mdxNoticeEl = document.getElementById('mdx-notice')!;
 const milkdownRoot = document.getElementById('milkdown-root')!;
 const rawEditor = document.getElementById('raw-editor') as HTMLTextAreaElement;
 
@@ -123,6 +130,7 @@ const cancelNewPostBtn = document.getElementById('cancel-new-post-btn') as HTMLB
 
 let posts: PostSummary[] = [];
 let activeSlug: string | null = null;
+let activeExt: PostExt = '.md';
 let activeUrlSlug: string | null = null;
 let activeFrontmatter: PostFrontmatter = {
   title: '',
@@ -131,9 +139,11 @@ let activeFrontmatter: PostFrontmatter = {
   updatedDate: '',
   heroImage: '',
   draft: true,
+  unlisted: false,
 };
 let activeBody = '';
 let editorMode: EditorMode = 'wysiwyg';
+let preferredMdMode: EditorMode = 'wysiwyg';
 let filterMode: FilterMode = 'all';
 let crepe: Crepe | null = null;
 let isDirty = false;
@@ -143,6 +153,8 @@ let activeSavePromise: Promise<boolean> | null = null;
 let editRevision = 0;
 let postSessionId = 0;
 let openRequestId = 0;
+let modeRequestId = 0;
+let milkdownMountId = 0;
 let postSwitcherOpen = false;
 let autosaveTimer: number | null = null;
 let slugEditedManually = false;
@@ -186,6 +198,8 @@ function updateUrlSlug(slug: string | null) {
 function syncStatusButtons() {
   statusDraftBtn.dataset.active = String(activeFrontmatter.draft);
   statusPublishedBtn.dataset.active = String(!activeFrontmatter.draft);
+  statusUnlistedBtn.dataset.active = String(activeFrontmatter.unlisted);
+  statusUnlistedBtn.setAttribute('aria-pressed', String(activeFrontmatter.unlisted));
 }
 
 function setInputIfUnfocused(el: HTMLInputElement, value: string) {
@@ -201,7 +215,7 @@ function syncMetadataInputs() {
   setInputIfUnfocused(metaPubDateInput, activeFrontmatter.pubDate);
   setInputIfUnfocused(metaUpdatedDateInput, activeFrontmatter.updatedDate);
   setInputIfUnfocused(metaHeroImageInput, activeFrontmatter.heroImage);
-  currentSlugLabel.textContent = activeSlug ? `${activeSlug}.md` : 'No post selected';
+  currentSlugLabel.textContent = activeSlug ? `${activeSlug}${activeExt}` : 'No post selected';
   const postHref = activeUrlSlug ? `/posts/${encodeURIComponent(activeUrlSlug)}/` : '/';
   openPostLink.href = postHref;
   previewUrlEl.textContent = postHref;
@@ -272,6 +286,20 @@ function renderPostList() {
       meta.appendChild(badge);
     }
 
+    if (post.unlisted) {
+      const badge = document.createElement('span');
+      badge.className = 'pill-unlisted';
+      badge.textContent = 'Unlisted';
+      meta.appendChild(badge);
+    }
+
+    if (post.ext === '.mdx') {
+      const badge = document.createElement('span');
+      badge.className = 'pill-mdx';
+      badge.textContent = 'MDX';
+      meta.appendChild(badge);
+    }
+
     btn.appendChild(title);
     btn.appendChild(meta);
     btn.addEventListener('click', () => {
@@ -313,11 +341,25 @@ async function uploadImage(file: File): Promise<string> {
   return data.url;
 }
 
-async function mountMilkdown(markdown: string) {
+async function destroyMilkdown() {
+  milkdownMountId += 1;
   if (crepe) {
     const old = crepe;
     crepe = null;
     await old.destroy();
+  }
+  milkdownRoot.innerHTML = '';
+}
+
+async function mountMilkdown(markdown: string): Promise<boolean> {
+  const mountId = ++milkdownMountId;
+  if (crepe) {
+    const old = crepe;
+    crepe = null;
+    await old.destroy();
+  }
+  if (mountId !== milkdownMountId) {
+    return false;
   }
   milkdownRoot.innerHTML = '';
 
@@ -356,6 +398,7 @@ async function mountMilkdown(markdown: string) {
 
   instance.on((listener) => {
     listener.markdownUpdated((_ctx, nextMarkdown, prevMarkdown) => {
+      if (mountId !== milkdownMountId) return;
       if (suppressEditorEvents) return;
       if (nextMarkdown === prevMarkdown) return;
       activeBody = nextMarkdown;
@@ -364,11 +407,18 @@ async function mountMilkdown(markdown: string) {
   });
 
   await instance.create();
+  if (mountId !== milkdownMountId) {
+    await instance.destroy();
+    return false;
+  }
   crepe = instance;
   // Delay clearing suppress flag by one tick so initial normalization doesn't mark dirty.
   window.setTimeout(() => {
-    suppressEditorEvents = false;
+    if (mountId === milkdownMountId) {
+      suppressEditorEvents = false;
+    }
   }, 50);
+  return true;
 }
 
 function getCurrentBody(): string {
@@ -615,14 +665,17 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
   const res = await fetch(`/__editor/api/posts/${encodeURIComponent(slug)}`, { cache: 'no-store' });
   if (openReq !== openRequestId) return;
   if (!res.ok) {
-    setSaveStatus('error', 'Load failed');
+    const err = (await res.json().catch(() => null)) as { error?: string } | null;
+    setSaveStatus('error', err?.error || 'Load failed');
     return;
   }
 
   const doc = (await res.json()) as PostDocument;
   if (openReq !== openRequestId) return;
 
+  modeRequestId += 1;
   activeSlug = doc.slug;
+  activeExt = doc.ext === '.mdx' ? '.mdx' : '.md';
   activeUrlSlug = doc.urlSlug;
   activeFrontmatter = { ...doc.frontmatter };
   activeBody = doc.body;
@@ -633,11 +686,29 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
   syncMetadataInputs();
   renderPostList();
 
+  const isMdx = activeExt === '.mdx';
+  modeWysiwygBtn.disabled = isMdx;
+  modeWysiwygBtn.title = isMdx
+    ? 'WYSIWYG is disabled for .mdx posts to preserve MDX/JSX syntax losslessly'
+    : '';
+  mdxNoticeEl.hidden = !isMdx;
+
+  const targetMode: EditorMode = isMdx ? 'raw' : preferredMdMode;
+  editorMode = targetMode;
+  modeWysiwygBtn.dataset.active = String(editorMode === 'wysiwyg');
+  modeRawBtn.dataset.active = String(editorMode === 'raw');
+
   if (editorMode === 'raw') {
+    milkdownRoot.hidden = true;
+    rawEditor.hidden = false;
     rawEditor.value = activeBody;
-  } else {
-    await mountMilkdown(activeBody);
+    await destroyMilkdown();
     if (openReq !== openRequestId) return;
+  } else {
+    rawEditor.hidden = true;
+    milkdownRoot.hidden = false;
+    const mounted = await mountMilkdown(activeBody);
+    if (!mounted || openReq !== openRequestId) return;
   }
 
   setSaveStatus('saved', 'Saved');
@@ -676,7 +747,13 @@ async function runSave(): Promise<boolean> {
       }),
     });
 
-    const data = (await res.json()) as { ok?: boolean; slug?: string; urlSlug?: string; error?: string };
+    const data = (await res.json()) as {
+      ok?: boolean;
+      slug?: string;
+      ext?: PostExt;
+      urlSlug?: string;
+      error?: string;
+    };
     if (sessionAtStart !== postSessionId) {
       return false;
     }
@@ -686,6 +763,9 @@ async function runSave(): Promise<boolean> {
     }
 
     activeSlug = data.slug ?? desiredSlug;
+    if (data.ext === '.md' || data.ext === '.mdx') {
+      activeExt = data.ext;
+    }
     activeUrlSlug = data.urlSlug ?? activeSlug;
     updateUrlSlug(activeSlug);
     syncMetadataInputs();
@@ -761,21 +841,38 @@ function saveCurrentPost(): Promise<boolean> {
 }
 
 async function setEditorMode(nextMode: EditorMode) {
+  if (activeExt === '.mdx' && nextMode === 'wysiwyg') return;
   if (nextMode === editorMode) return;
+  const sessionAtStart = postSessionId;
+  const modeReq = ++modeRequestId;
   if (nextMode === 'raw') {
     activeBody = getCurrentBody();
     rawEditor.value = activeBody;
     milkdownRoot.hidden = true;
     rawEditor.hidden = false;
+    editorMode = 'raw';
+    if (activeExt === '.md') {
+      preferredMdMode = 'raw';
+    }
+    modeWysiwygBtn.dataset.active = 'false';
+    modeRawBtn.dataset.active = 'true';
+    await destroyMilkdown();
+    return;
   } else {
     activeBody = rawEditor.value;
     rawEditor.hidden = true;
     milkdownRoot.hidden = false;
-    await mountMilkdown(activeBody);
+    const mounted = await mountMilkdown(activeBody);
+    if (!mounted || sessionAtStart !== postSessionId || modeReq !== modeRequestId || activeExt === '.mdx') {
+      return;
+    }
   }
-  editorMode = nextMode;
-  modeWysiwygBtn.dataset.active = String(editorMode === 'wysiwyg');
-  modeRawBtn.dataset.active = String(editorMode === 'raw');
+  editorMode = 'wysiwyg';
+  if (activeExt === '.md') {
+    preferredMdMode = 'wysiwyg';
+  }
+  modeWysiwygBtn.dataset.active = 'true';
+  modeRawBtn.dataset.active = 'false';
 }
 
 function setLayoutMode(nextLayout: LayoutMode) {
@@ -823,6 +920,14 @@ statusDraftBtn.addEventListener('click', () => {
 statusPublishedBtn.addEventListener('click', () => {
   if (!activeSlug || !activeFrontmatter.draft) return;
   activeFrontmatter.draft = false;
+  syncStatusButtons();
+  markDirty();
+  void saveCurrentPost();
+});
+
+statusUnlistedBtn.addEventListener('click', () => {
+  if (!activeSlug) return;
+  activeFrontmatter.unlisted = !activeFrontmatter.unlisted;
   syncStatusButtons();
   markDirty();
   void saveCurrentPost();
@@ -892,7 +997,7 @@ deletePostBtn.addEventListener('click', async () => {
   if (!slugToDelete) return;
   const label = activeFrontmatter.draft ? 'draft' : 'published post';
   const confirmed = window.confirm(
-    `Delete ${label} "${activeFrontmatter.title || slugToDelete}" (${slugToDelete}.md)? This removes the local file.`,
+    `Delete ${label} "${activeFrontmatter.title || slugToDelete}" (${slugToDelete}${activeExt})? This removes the local file.`,
   );
   if (!confirmed || activeSlug !== slugToDelete) return;
 
@@ -922,6 +1027,30 @@ deletePostBtn.addEventListener('click', async () => {
   await fetchPostList();
   if (posts.length > 0) {
     await openPost(posts[0].slug);
+  } else {
+    modeRequestId += 1;
+    activeExt = '.md';
+    activeUrlSlug = null;
+    activeFrontmatter = {
+      title: '',
+      description: '',
+      pubDate: todayYmd(),
+      updatedDate: '',
+      heroImage: '',
+      draft: true,
+      unlisted: false,
+    };
+    activeBody = '';
+    activePreviewPath = null;
+    activePreviewFrame.src = 'about:blank';
+    mdxNoticeEl.hidden = true;
+    modeWysiwygBtn.disabled = false;
+    modeWysiwygBtn.title = '';
+    rawEditor.value = '';
+    await destroyMilkdown();
+    updateUrlSlug(null);
+    syncMetadataInputs();
+    renderPostList();
   }
 });
 
