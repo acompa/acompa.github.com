@@ -60,18 +60,43 @@ const fileSlug = entry.id.replace(/\.mdx?$/i, '');
 
     document.addEventListener('click', async (event) => {
       const button = event.target instanceof Element
-        ? event.target.closest('.code-block-copy')
+        ? event.target.closest('.code-block-copy, .prompt-excerpt-copy')
         : null;
       if (!(button instanceof HTMLButtonElement)) return;
 
-      const code = button.closest('.code-block')?.querySelector('pre code');
-      if (!code) return;
+      let text: string | null = null;
+      if (button.classList.contains('code-block-copy')) {
+        const code = button.closest('.code-block')?.querySelector('pre code');
+        if (!code) return;
+        text = code.textContent ?? '';
+      } else {
+        const body = button.closest('.prompt-excerpt')?.querySelector('.prompt-excerpt-body');
+        if (!(body instanceof HTMLElement)) return;
+        const nestedButtons = Array.from(body.querySelectorAll<HTMLElement>('.code-block-copy'));
+        const prevHidden = nestedButtons.map((el) => el.hidden);
+        try {
+          nestedButtons.forEach((el) => {
+            el.hidden = true;
+          });
+          let extracted = body.innerText;
+          if (!extracted) {
+            const clone = body.cloneNode(true) as HTMLElement;
+            clone.querySelectorAll('.code-block-copy').forEach((el) => el.remove());
+            extracted = clone.textContent ?? '';
+          }
+          text = extracted.trim();
+        } finally {
+          nestedButtons.forEach((el, i) => {
+            el.hidden = prevHidden[i];
+          });
+        }
+      }
 
       const existing = resetTimers.get(button);
       if (existing !== undefined) window.clearTimeout(existing);
 
       try {
-        await navigator.clipboard.writeText(code.textContent ?? '');
+        await navigator.clipboard.writeText(text);
         button.textContent = 'Copied';
         button.dataset.copied = 'true';
       } catch {
