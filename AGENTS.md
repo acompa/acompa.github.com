@@ -39,3 +39,27 @@ When reporting completed work to the user, the authoring agent must include a re
 - **Surfaced findings**: What each reviewing sub-agent raised (with severities and references to the posted PR reviews).
 - **Accepted changes**: Which findings were accepted and how they were resolved.
 - **Rejected changes**: Which `P2` and lower findings were rejected as not worth making and why (or explicitly state `None` if no findings were raised or all findings were accepted).
+
+## Site Style Guide
+
+### Code Blocks
+
+- **Shiki themes**: Use `vitesse-light` (light mode) and `vitesse-dark` (dark mode) in `src/astro.config.mjs`.
+- **Surfaces & chrome**: Keep code-block surfaces aligned to the site's warm-neutral palette in `src/public/styles/global.css` (`--code-block-bg: #f5f2ef` in light mode, `#1e1e1e` in dark mode) with the floating `.code-block-copy` button and thin custom scrollbar tokens. Do not add per-post `--shiki-dark-bg` overrides; `global.css` owns `.astro-code` dark-mode token toggling site-wide.
+- **When to use code fences**: Use fenced code blocks for source code, shell commands, configs, diffs, and raw logs/trajectories. Always specify a language tag when known. Do **not** fence Markdown prompts, rubrics, or prose excerpts in ```` ```markdown ```` blocks.
+
+### Quoted Prompts & Rendered Markdown Excerpts
+
+- **Convention (Style B)**: Render quoted prompts, rubrics, and plan excerpts as real Markdown inside an editorial left-rule excerpt block (crimson `--accent` left border, subtle `--prompt-bg` tint, uppercase monospace header label, optional Copy button, and scrollable body).
+- **In `.mdx` posts**: Import and use `src/src/components/PromptExcerpt.astro`:
+  ```mdx
+  import PromptExcerpt from '../../components/PromptExcerpt.astro';
+
+  <PromptExcerpt label="Opening prompt · example-task" maxHeight="22rem">
+
+  Rendered Markdown content here (escape raw `<placeholders>` as `&lt;placeholders&gt;` or inline code in MDX).
+
+  </PromptExcerpt>
+  ```
+- **In `.md` posts**: Use the same `.prompt-excerpt` markup directly (`<aside class="prompt-excerpt">`, `.prompt-excerpt-header`, optional `.prompt-excerpt-copy` button, and `.prompt-excerpt-body`), styled globally in `src/public/styles/global.css`.
+- **Heading hierarchy**: Prefer `####` / `#####` (or bold lead-ins) for subheadings inside excerpts so they do not pollute the post's top-level `h2`/`h3` outline; `global.css` also scales down headings inside `.prompt-excerpt-body`.

@@ -1,0 +1,26 @@
+---
+interface Props {
+  label: string;
+  maxHeight?: string;
+  copyable?: boolean;
+}
+
+const { label, maxHeight = '22rem', copyable = true } = Astro.props;
+---
+<aside class="prompt-excerpt" aria-label={label}>
+  <div class="prompt-excerpt-header">
+    <span>{label}</span>
+    {copyable && (
+      <button type="button" class="prompt-excerpt-copy" aria-label={`Copy ${label}`}>
+        Copy
+      </button>
+    )}
+  </div>
+  <div
+    class="prompt-excerpt-body"
+    style={`--prompt-max-height: ${maxHeight}`}
+    tabindex="0"
+  >
+    <slot />
+  </div>
+</aside>

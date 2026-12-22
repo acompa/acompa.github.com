@@ -60,18 +60,26 @@ const fileSlug = entry.id.replace(/\.mdx?$/i, '');
 
     document.addEventListener('click', async (event) => {
       const button = event.target instanceof Element
-        ? event.target.closest('.code-block-copy')
+        ? event.target.closest('.code-block-copy, .prompt-excerpt-copy')
         : null;
       if (!(button instanceof HTMLButtonElement)) return;
 
-      const code = button.closest('.code-block')?.querySelector('pre code');
-      if (!code) return;
+      let text: string | null = null;
+      if (button.classList.contains('code-block-copy')) {
+        const code = button.closest('.code-block')?.querySelector('pre code');
+        if (!code) return;
+        text = code.textContent ?? '';
+      } else {
+        const body = button.closest('.prompt-excerpt')?.querySelector('.prompt-excerpt-body');
+        if (!(body instanceof HTMLElement)) return;
+        text = (body.innerText || body.textContent || '').trim();
+      }
 
       const existing = resetTimers.get(button);
       if (existing !== undefined) window.clearTimeout(existing);
 
       try {
-        await navigator.clipboard.writeText(code.textContent ?? '');
+        await navigator.clipboard.writeText(text);
         button.textContent = 'Copied';
         button.dataset.copied = 'true';
       } catch {
