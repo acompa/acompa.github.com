@@ -120,19 +120,20 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
     host.querySelector('.swt-tooltip')?.remove();
 
     const width = host.clientWidth;
-    const size = Math.min(width, 620);
-    R = size < 480 ? 4 : 5;
+    R = width < 480 ? 4 : 5;
     MIN_DIST = 2 * R + 1.5;
-    const m = { top: 34, right: 10, bottom: 44, left: 52 };
-    const inner = size - m.left - m.right;
+    const m = { top: 34, right: 1, bottom: 44, left: 50 };
+    const innerW = width - m.left - m.right;
+    const innerH = Math.min(innerW, 520);
     // The headroom above the frame takes spread points from the crowded top-right corner.
-    const pad = Math.max(16, Math.round(inner * 0.06));
-    const height = m.top + inner + m.bottom;
-    const fx0 = m.left, fx1 = m.left + inner, fy0 = m.top, fy1 = m.top + inner;
-    const sx = (v: number) => fx0 + pad + v * (inner - 2 * pad);
-    const sy = (v: number) => fy1 - pad - v * (inner - 2 * pad);
+    const padX = Math.max(16, Math.round(innerW * 0.05));
+    const padY = Math.max(16, Math.round(innerH * 0.06));
+    const height = m.top + innerH + m.bottom;
+    const fx0 = m.left, fx1 = m.left + innerW, fy0 = m.top, fy1 = m.top + innerH;
+    const sx = (v: number) => fx0 + padX + v * (innerW - 2 * padX);
+    const sy = (v: number) => fy1 - padY - v * (innerH - 2 * padY);
 
-    const svg = svgEl('svg', { width: size, height, viewBox: `0 0 ${size} ${height}` });
+    const svg = svgEl('svg', { width, height, viewBox: `0 0 ${width} ${height}` });
     host.prepend(svg);
 
     for (const v of [0, 0.25, 0.5, 0.75, 1]) {
@@ -145,14 +146,14 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
         ty.textContent = v === 0 ? '0' : v === 1 ? '1' : String(v).replace(/^0/, '');
       }
     }
-    svgEl('rect', { x: fx0, y: fy0, width: inner, height: inner, fill: 'none', class: 'swt-grid' }, svg);
+    svgEl('rect', { x: fx0, y: fy0, width: innerW, height: innerH, fill: 'none', class: 'swt-grid' }, svg);
     svgEl('line', { class: 'swt-passline', x1: fx0, x2: fx1, y1: sy(payload.pass), y2: sy(payload.pass) }, svg);
     const pt = svgEl('text', { class: 'swt-passtick', x: fx0 - 6, y: sy(payload.pass) + 4, 'text-anchor': 'end' }, svg);
     pt.textContent = '.85';
 
-    const xt = svgEl('text', { class: 'swt-axis-title', x: fx0 + inner / 2, y: height - 8, 'text-anchor': 'middle' }, svg);
+    const xt = svgEl('text', { class: 'swt-axis-title', x: fx0 + innerW / 2, y: height - 8, 'text-anchor': 'middle' }, svg);
     xt.textContent = 'Reference: score on the task’s own tests';
-    const yt = svgEl('text', { class: 'swt-axis-title', 'text-anchor': 'middle', transform: `translate(14 ${fy0 + inner / 2}) rotate(-90)` }, svg);
+    const yt = svgEl('text', { class: 'swt-axis-title', 'text-anchor': 'middle', transform: `translate(11 ${fy0 + innerH / 2}) rotate(-90)` }, svg);
     yt.textContent = 'Reference: mean judge score';
 
     const pts = payload.points;
