@@ -498,3 +498,106 @@
 .footnotes .swt-scroll td {
   white-space: nowrap;
 }
+
+/* Agent trajectories: one row per step, labelled by who acted. */
+.swt-traj {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 1rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.swt-traj .swt-step {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 0 1rem;
+  margin: 0;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.swt-traj .swt-step:first-child {
+  border-top: 0;
+}
+
+.swt-step-label {
+  padding-top: 0.15rem;
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.swt-step-user .swt-step-label {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.swt-step-body > :first-child { margin-top: 0; }
+.swt-step-body > :last-child { margin-bottom: 0; }
+.swt-step-body p { margin: 0 0 0.5rem; }
+.swt-step-body ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }
+
+.swt-step-tool {
+  margin-right: 0.5rem;
+}
+
+.prose .swt-traj code.swt-step-args,
+.swt-step-result {
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prose .swt-traj code.swt-step-args {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+/* A result sits under its call: no rule between them, indented and quieter. */
+.swt-traj .swt-step.swt-step-result {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.swt-traj .swt-step.swt-step-result .swt-step-body {
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--border);
+}
+
+.swt-step-result {
+  color: var(--text-muted);
+}
+
+.swt-traj .swt-step-gap {
+  display: block;
+  padding: 0.35rem 0;
+  text-align: center;
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .swt-traj {
+    padding: 0.25rem 0.75rem;
+  }
+
+  .swt-traj .swt-step {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .swt-step-label {
+    padding: 0 0 0.15rem;
+  }
+}
+
+/* Appendix entries: a small link back to where each is first cited. */
+.prose .appendix-backref {
+  margin-left: 0.25rem;
+  text-decoration: none;
+}

@@ -1,0 +1,37 @@
+---
+type Kind = 'agent' | 'user' | 'tool' | 'result' | 'gap';
+
+interface Props {
+  kind: Kind;
+  name?: string;
+  args?: string;
+}
+
+const { kind, name, args } = Astro.props;
+const labels: Record<Kind, string> = {
+  agent: 'Agent',
+  user: 'User',
+  tool: 'Tool call',
+  result: 'Tool result',
+  gap: 'Omitted',
+};
+---
+{kind === 'gap' ? (
+  <li class="swt-step swt-step-gap"><span class="swt-sr-only">{labels.gap}: </span>[...]</li>
+) : (
+  <li class={`swt-step swt-step-${kind}`}>
+    <span class="swt-step-label">{labels[kind]}</span>
+    <div class="swt-step-body">
+      {kind === 'tool' ? (
+        <>
+          <strong class="swt-step-tool">{name}</strong>
+          {args && <code class="swt-step-args">{args}</code>}
+        </>
+      ) : kind === 'result' ? (
+        <samp class="swt-step-result"><slot /></samp>
+      ) : (
+        <slot />
+      )}
+    </div>
+  </li>
+)}
