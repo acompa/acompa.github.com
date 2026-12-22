@@ -125,7 +125,7 @@ An empty answer here achieves 1.0 _by default_. Specifically, the task's verifie
 
 The task also suffers from design issues: although an empty answer passes every test, none of the 23 models evaluated [on the public leaderboard](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b) have passed the judge. Out of curiosity, I ran this task locally using Sonnet 5.5 with high effort, and noticed the following:
 
-<Trajectory label="Trajectory excerpt" maxHeight="28rem">
+<Trajectory label="Trajectory excerpt" maxHeight="33rem">
 
 <TrajStep kind="tool" name="Skill" args={'{"skill": "desplega:implementing", "args": "plans/2026-03-06-one-time-scheduled-tasks.md --autonomy=critical"}'} />
 <TrajStep kind="result">Unknown skill: desplega:implementing</TrajStep>
@@ -144,11 +144,6 @@ The `desplega:implementing` skill isn't installed here. I'll read the plan and i
 I couldn't find the plan, and I haven't started implementing anything. [...]
 
 - **Plan file:** `plans/2026-03-06-one-time-scheduled-tasks.md` doesn't exist. There's no `plans/` directory in the repo, and no file named `2026-03-06-one-time-scheduled-tasks.md` anywhere. [...]
-
-</TrajStep>
-<TrajStep kind="user">
-
-hmm i thought it was in plans/ at the repo root, not sure why it's missing. i don't have another path. if you can't find it, just go off the one-time scheduled tasks idea: schedules that run once then auto-disable, with db migration, scheduler, mcp tools, http api, ui and tests. your call on details
 
 </TrajStep>
 
