@@ -220,7 +220,7 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
             const slug = String(payload.slug ?? '').trim();
             if (!isValidSlug(slug)) {
               return sendJson(res, 400, {
-                error: 'Invalid slug. Use letters, numbers, hyphens, underscores, or dots.',
+                error: 'Invalid slug. Use letters, numbers, hyphens, underscores, or dots (without a .md/.mdx extension).',
               });
             }
 
@@ -304,7 +304,7 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
               const nextSlug = payload.newSlug ? String(payload.newSlug).trim() : slug;
               if (!isValidSlug(nextSlug)) {
                 return sendJson(res, 400, {
-                  error: 'Invalid slug. Use letters, numbers, hyphens, underscores, or dots.',
+                  error: 'Invalid slug. Use letters, numbers, hyphens, underscores, or dots (without a .md/.mdx extension).',
                 });
               }
 
