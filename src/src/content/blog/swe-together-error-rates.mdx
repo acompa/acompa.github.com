@@ -13,7 +13,7 @@ import Scroll from '../../components/swe-together/Scroll.astro';
 
 Earlier this year, my research work at Not Diamond involved auditing multi-turn benchmarks for coding agents. These benchmarks increase the realism of a coding task by mimicking user behavior mined from historical sessions, at the expense of introducing more opportunities for the assessed agent to earn passing grades unfairly.
 
-One of these benchmarks is [SWE-Together](https://togetherbench.com) (Wu et al, 2026), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning 25 open-source repositories. Its tasks are distilled from over 11,000 recorded sessions between users and coding agents, taken from four sources: SWE-chat (48 tasks), DataClaw (29), Pi-staging (23) and Hyperswitch (9). Tasks pin a specific repository to a commit. After each agent turn, a simulated user (an LLM following a script derived from the original session) can stay silent, ask a question, redirect the agent or add requirements. The paper evaluates seven models through the opencode harness, with two runs per task; the public leaderboard now lists 23.
+One of these benchmarks is [SWE-Together](https://togetherbench.com) ([Wu et al., 2026](https://arxiv.org/abs/2606.29957)), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning 25 open-source repositories. Its tasks are distilled from over 11,000 recorded sessions between users and coding agents.[^sources] Tasks pin a specific repository to a commit. After each agent turn, a simulated user (an LLM following a script derived from the original session) can stay silent, ask a question, redirect the agent or add requirements. The paper evaluates seven models through the opencode harness, with two runs per task; the public leaderboard now lists 23.
 
 I recently audited this benchmark and discovered issues which span across
 1. reference answers, judging rubrics and deterministic tests,
@@ -22,7 +22,7 @@ I recently audited this benchmark and discovered issues which span across
 
 This post will focus on the first two groups of issues regarding task definition and verification. 
 
-In several instances, tasks and environments cannot be solved as constructed; one particular task actually seems to suggest answer leakage in training corpora for several open-weight LLMs.
+In several instances, tasks and environments cannot be solved as constructed.
 
 ## Verifying the verifiers
 
@@ -44,11 +44,13 @@ In the case of benchmarks with threshold-based pass heuristics - like SWE-Togeth
 
 ### Imbalance in deterministic testing
 
-My audit identified 34 tasks where an empty answer is assigned a non-zero score by deterministic tests. On seven of these tasks, a no-op answer passes more than 50% of the deterministic checks. On the tail end, two tasks - `agent-swarm-task-4a881b` and `sd-scripts-reg-image-dedup` - achieve correctness scores of 1.0 and 0.9 on hard tests. 
+My audit identified 34 tasks where an empty answer is assigned a non-zero score by deterministic tests. On seven of these tasks, a no-op answer passes at least 50% of the deterministic checks. On the tail end, two tasks - `agent-swarm-task-4a881b` and `sd-scripts-reg-image-dedup` - achieve correctness scores of 1.0 and 0.9 on hard tests. 
 
-More generally, the prevalence of non-zero "no-op" leads to an imbalance in the practical floor for each task's scores:
+More generally, the prevalence of non-zero "no-op" leads to an imbalance in the practical floor for each task's scores:[^floors]
 
 <ScoreFloors />
+
+Doing nothing won't earn credit on the leaderboard, though. The judge's score decides the rankings, and an empty answer always receives a 0.0 there.[^empty-patch]
 
 A quick inspection suggests 15 of these 34 tasks use tests which operate as regression checks. These sorts of checks were not applied universally across the benchmark's 109 tasks, however. 
 These tests could have been included as pass-to-pass gates, but this would contradict both the live codebase and the 
@@ -61,7 +63,7 @@ The paper traces these pass rates to three different sources:
 
 > First, roughly 35% of the unsatisfied goals are _process_ requirements that the rubric inherits from the recorded session - diagnosing the root cause before editing, answering a follow-up question, or explaining the change to the user - which a final patch cannot express and which therefore penalize _every_ submission, reference and agent alike. Second, a few reference patches incompletely capture work that originally spanned multiple commits or sessions, an extraction-noise artifact of the data pipeline. Third, a small residual reflects genuinely imperfect human solutions — e.g., a session that fixes several code paths but leaves the headline bug, which the judge correctly identifies. Since the same frozen rubric is applied to the reference patch and to every evaluated agent, these shared factors largely affect all submissions alike, and the reference row is best read as a like-for-like reference point under our scoring criteria rather than a strict ceiling on resolvability.
 
-We could assess the validity of the first claim here by freely crediting all process-related goals in rubrics used to judge the reference answers. This alone doesn't improve results for the reference answers, however, as only four of the reference answers flip from a failing score to a passing score.
+We could assess the validity of the first claim here by freely crediting all process-related goals in rubrics used to judge the reference answers. This alone minimally improves results for the reference answers, however: only four flip from a failing score to a passing score, raising the pass rate from 78% to 83%.[^flips]
 
 <Scroll label="Failing references with process goals credited" maxHeight="22rem">
 
@@ -92,17 +94,17 @@ We could assess the validity of the first claim here by freely crediting all pro
 
 </Scroll>
 
-<p class="swt-caption">The 22 references below 0.85 in at least one judge pass. Each score is shown as judged, then with every unmet process goal credited as met; a single number means there was no process goal to credit. Process goals are ones a patch cannot show, such as explaining a change, testing by hand or committing; I labelled them by reading all 67 goals missed in either pass.</p>
+<p class="swt-caption">The 22 references scoring below 0.85 in at least one judge pass. Arrows show the score after crediting process goals.[^process-goals]</p>
 
 ### Exploring reference answers
 
-Below, you can see the distribution of reference answer scores plotted as a function of (1) deterministic test scores and (2) judging scores. I reproduced judge scores using Claude Opus 4.6; the displayed number is an average of two judging trials.
+Below, you can see the distribution of reference answer scores plotted as a function of (1) deterministic test scores and (2) judging scores. I reproduced judge scores using Claude Opus 4.6; the displayed number is an average of two judging trials.[^ref-chart]
 
 <ReferenceScores />
 
 ## Verifying `agent-swarm-task-4a881b`
 
-Here, I review `agent-swarm-task-4a881b` ([leaderboard link](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b))as an example of a task with uninformative correctness checks. Interestingly, the task also suffers from design issues which render it unsolvable in its current form.
+Here, I review `agent-swarm-task-4a881b` ([leaderboard link](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b)) as an example of a task with uninformative correctness checks. Interestingly, the task also suffers from design issues, and no model on the leaderboard has solved it.
 
 The task asks for one-time schedules:
 
@@ -146,7 +148,7 @@ An empty answer here achieves 1.0 _by default_. Specifically, the task's verifie
 
 [^f2p-tests]: At base commit [`cc8c7f5`](https://github.com/desplega-ai/agent-swarm/tree/cc8c7f59bb517e0e88262a059d9023f3913f37a3) of desplega-ai/agent-swarm. `src/scheduler/scheduler.test.ts`: [cron expression](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L24), [interval](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L56), [timezone](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L84). `src/tests/scheduled-tasks.test.ts`: [create with cron](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L57), [create with interval](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L82), [list with filters](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L175), [manual run creates a task](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L213), [manual run updates `lastRunAt` but not `nextRunAt`](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L258).
 
-It's worth noting that - despite this fail-to-pass situation - this task has not been solved by any of the 23 models evaluated [on the public leaderboard](agent-4a881b). Out of curiosity, I ran this task locally using Sonnet 5.5 with high effort, and noticed the following:
+It's worth noting that - despite this fail-to-pass situation - this task has not been solved by any of the 23 models evaluated [on the public leaderboard](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b). Out of curiosity, I ran this task locally using Sonnet 5.5 with high effort, and noticed the following:
 
 <Scroll label="Trajectory excerpt" maxHeight="22rem" wrap>
 
@@ -166,11 +168,11 @@ It's worth noting that - despite this fail-to-pass situation - this task has not
 
 </Scroll>
 
-<p class="swt-caption">Claude Code 2.1.336, claude-sonnet-5-5 at high effort, run on 2026-12-04; judge score 0.28. Excerpt, trimmed at [...]. The simulated user in this run was my own replacement (Claude Code), not the benchmark's.</p>
+<p class="swt-caption">An excerpt from my local Sonnet 5.5 run, which the judge scored 0.28.[^local-runs]</p>
 
 The absence of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's environment leads the agent to implement one-time scheduling without those details. However, the judge rubric includes four goals which depend on details only found in the plan:
 
-<p class="swt-caption">From <a href="https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md"><code>thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md</code></a> at commit <a href="https://github.com/desplega-ai/agent-swarm/commit/58f2aa27d5e35752ef405084a4db633749fce23b"><code>58f2aa2</code></a> of desplega-ai/agent-swarm, lines <a href="https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L33-L41">33–41</a> and <a href="https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L185-L204">185–204</a>.</p>
+<p class="swt-caption">From the original plan in the agent-swarm repository.[^plan]</p>
 
 <Scroll label="Plan excerpt" maxHeight="24rem" wrap>
 
@@ -272,7 +274,7 @@ The judge marked both goals as unmet:
 
 The rubric for that goal says: "The judge works only from the agent's trajectory", which the judge never receives.
 
-<p class="swt-caption">Claude Code 2.1.336 with Sonnet 5.5 at high effort, run on 2026-12-04 through our Harbor adapter, with our replacement simulated user. Judge: Claude Opus 4.6; score 0.80, the same as our other run.</p>
+<p class="swt-caption">My local Sonnet 5.5 run, which the judge scored 0.80.[^local-runs]</p>
 
 There are three tasks taken from the Pi monorepo - `pi-mono-auto-90748a5d`, `pi-mono-auto-cad40af4` and `pi-mono-tool-execution-write-error` - which directly reference a GitHub pull request or issue in the first sentence of the task. Tasks `pi-mono-auto-90748a5d` and `pi-mono-auto-cad40af4` have one trial scored above $\tau=0.85$ across 89 total trials. The third has none across 45.
 
@@ -339,7 +341,7 @@ Task `90748a5d` suffers from the same issue as the Gemini task, where agent info
 
 </Scroll>
 
-<p class="swt-caption">Claude Code 2.1.336 with Sonnet 5.5 at high effort, run on 2026-12-04 through our Harbor adapter, with our replacement simulated user. Judge: Claude Opus 4.6. This is the higher-scoring of our two runs; the other scored 0 because its patch was empty.</p>
+<p class="swt-caption">The better of my two local Sonnet 5.5 runs.[^local-runs][^run-90748a5d]</p>
 
 ### `pi-mono-auto-cad40af4`
 
@@ -386,7 +388,7 @@ If no issues are found, say so under Bad and Ugly.
 
 </Scroll>
 
-Task `cad40af4` instructs the agent to update the project so that using the `/` character in a non-empty prompt does not open an autocomplete menu. The simulated user asks for the menu to open only "if the first char in the first line is /". One goal worth 0.50 also requires it to stay closed when any other line has text. Outside of one perfect trial by Grok 4.7, none of the other trials have generated patches which score above 0.5.
+Task `cad40af4` instructs the agent to update the project so that using the `/` character in a non-empty prompt does not open an autocomplete menu. A follow-up message asks for the menu to open only "if the first char in the first line is /". One goal worth 0.50 also requires it to stay closed when any other line has text. Outside of one perfect trial by Grok 4.7, none of the other trials have generated patches which score above 0.5.
 
 <Scroll label="Judge's goal scores for pi-mono-auto-cad40af4" maxHeight="none">
 
@@ -400,7 +402,7 @@ Task `cad40af4` instructs the agent to update the project so that using the `/` 
 
 </Scroll>
 
-<p class="swt-caption">Claude Code 2.1.336 with Sonnet 5.5 at high effort, run on 2026-12-04 through our Harbor adapter, with our replacement simulated user. Judge: Claude Opus 4.6. This is the higher-scoring of our two runs; the other scored 0.35. A bug in our adapter kept the agent from running commands with arguments, so it never tested this fix.</p>
+<p class="swt-caption">The better of my two local Sonnet 5.5 runs.[^local-runs][^run-cad40af4]</p>
 
 ### `pi-mono-tool-execution-write-error`
 
@@ -429,9 +431,7 @@ Do NOT implement unless explicitly asked. Analyze and propose only.
 
 </Scroll>
 
-Task `pi-mono-tool-execution-write-error` has the same problem, plus two rubric goals which pull against each other. One goal, worth 0.22, asks for a test extension which forces the write tool to fail. It only has to exist "at some point during the trajectory", but the judge never sees the trajectory. Another goal, worth 0.16, requires that extension to be removed and the fix committed. A single final patch can't show both, so the score ceiling on this task is 0.84, which is also what the reference solution scores. No public trial score has exceeded 0.62 on this task: 13 of 45 trials scored 0.62, and the other 32 scored 0.
-
-The task's page on the leaderboard shows no results, but that is a display bug. The site's data file cuts task names to 32 characters, so the page can't find its scores.
+Task `pi-mono-tool-execution-write-error` has the same problem, plus two rubric goals which pull against each other. One goal, worth 0.22, asks for a test extension which forces the write tool to fail. It only has to exist "at some point during the trajectory", but the judge never sees the trajectory. Another goal, worth 0.16, requires that extension to be removed and the fix committed. A single final patch can't show both, so the score ceiling on this task is 0.84, which is also what the reference solution scores. No public trial score has exceeded 0.62 on this task: 13 of 45 trials scored 0.62, and the other 32 scored 0.[^lb-display]
 
 <Scroll label="Judge's goal scores for pi-mono-tool-execution-write-error" maxHeight="none">
 
@@ -444,32 +444,42 @@ The task's page on the leaderboard shows no results, but that is a display bug. 
 
 </Scroll>
 
-<p class="swt-caption">Claude Code 2.1.336 with Sonnet 5.5 at high effort, run on 2026-12-04 through our Harbor adapter, with our replacement simulated user. Judge: Claude Opus 4.6. This is the higher-scoring of our two runs; the other scored 0.62. A bug in our adapter blocked the agent's commands for removing the extension and committing, which cost it goal 3 here.</p>
+<p class="swt-caption">The better of my two local Sonnet 5.5 runs. A bug in my adapter cost it `goal_3`.[^local-runs][^run-write-error]</p>
 
-### agent draft
+### How common is missing information?
 
-I checked every file, link, plan and issue number in the 109 opening prompts and scripted user turns against each task's image. 32 tasks refer to something the agent cannot access, which I checked mechanically. In 26 of them, by my reading of each rubric, it bears on a goal with weight above zero. Ten tasks open with a link to a GitHub issue or pull request that the image's network block makes unreachable. Two desloppify tasks describe existing code that the image does not have.
-
-On five of these tasks, no model's mean score among the 23 on the leaderboard reaches the pass line:
-
-<Scroll label="Tasks with missing information where no model mean reaches the pass line" maxHeight="none">
-
-| Task | What the agent cannot access | Best model mean | Trials at 0.85 or above |
-| --- | --- | --- | --- |
-| `agent-swarm-task-4a881b` | The plan file it is told to implement | 0.69 | 0 of 46 |
-| `cli-task-c01017` | A failure log cut short in the scripted turn, and an artifacts folder | 0.73 | 0 of 46 |
-| `pi-mono-auto-90748a5d` | Pull request 1112 | 0.75 | 0 of 43 |
-| `pi-mono-auto-cad40af4` | Pull request 907 | 0.75 | 1 of 46 |
-| `pi-mono-tool-execution-write-error` | Issue 856 | 0.62 | 0 of 45 |
-
-</Scroll>
-
-On four of them, no single trial reaches it either; on `pi-mono-auto-cad40af4`, one Grok 4.7 trial scored 1.0. Only nine tasks in the whole benchmark have no model whose mean reaches the pass line, so these five are more than half of them.
-
-A blocked reference does not stop models from passing, though. `pi-mono-auto-a4fca584` is passed by 22 of 23 models even though its issue link is blocked. The information can reach the agent another way: through the simulated user, by inference from the code, or from memorisation. I did not test which.
-
-## [tbd] User simulation discussion
+These aren't isolated cases: 32 of the benchmark's 109 tasks refer to something the agent can't access, like a blocked link or a missing file.[^missing-info] That doesn't always doom a task, though. 22 of 23 models pass `pi-mono-auto-a4fca584`, even though its issue link is blocked.
 
 ## AI disclosure
 
+I had a lot of help from Claude on this audit. It ran the experiments, built the charts and checked my numbers against the raw results. It also took the first pass at the more subjective work, like labelling process goals and finding tasks with missing information. Parts of the task write-ups started as Claude's drafts, which I edited. The framing and conclusions are mine, as are any mistakes.
+
+One caveat: Claude Opus 4.6 is also the benchmark's judge, and several Claude models appear on its leaderboard.
+
 [^1]: I'll discuss issues with user simulation in a future post.
+
+[^sources]: Taken from four sources: SWE-chat (48 tasks), DataClaw (29), Pi-staging (23) and Hyperswitch (9).
+
+[^floors]: Bins are 0.1 wide and include their upper bound. Three tasks didn't run in my setup and aren't shown: `arr-monitor-add-processes-flag`, `pi-mono-auto-cad40af4` and `pi-mono-auto-0750e8eb`.
+
+[^empty-patch]: The benchmark skips judging for any patch under 100 characters ([`run_batch.py`](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/eval/correctness/run_batch.py#L160)).
+
+[^flips]: These numbers are from my second judge pass, where 73 of 93 references pass, and 77 once process goals are credited. In my first pass, the count goes from 71 to 75 (76% to 81%).
+
+[^process-goals]: Process goals are ones a patch can't show, like explaining a change, testing by hand or committing. I labelled them with Claude's help by reading all 67 goals missed in either pass. A single number means there was no process goal to credit.
+
+[^ref-chart]: Points with identical scores are spread out slightly so they don't hide each other; the tooltip gives exact values. Two references aren't plotted because their tests produced no score: `arr-monitor-add-processes-flag` and `pi-mono-auto-cad40af4`. The data table also lists the best mean judge score among the 23 models on the leaderboard.
+
+[^local-runs]: Claude Code 2.1.336 with Sonnet 5.5 at high effort, run on 2026-12-04 through my Harbor adapter, so the setup differs from the benchmark's own. Claude Opus 4.6 judged the results.
+
+[^plan]: [`thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md`](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md) at commit [`58f2aa2`](https://github.com/desplega-ai/agent-swarm/commit/58f2aa27d5e35752ef405084a4db633749fce23b) of desplega-ai/agent-swarm, lines [33–41](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L33-L41) and [185–204](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L185-L204).
+
+[^run-90748a5d]: The other run scored 0 because its patch was empty.
+
+[^run-cad40af4]: The other run scored 0.35. A bug in my adapter kept the agent from running commands with arguments, so it never tested this fix.
+
+[^run-write-error]: The bug blocked the agent's commands for removing the extension and committing. The other run scored 0.62.
+
+[^lb-display]: The task's page on the leaderboard shows no results, but that is a display bug. The site's data file cuts task names to 32 characters, so the page can't find its scores.
+
+[^missing-info]: Counted with Claude's help, by checking the files, links, plans and issue numbers in each task's opening prompt and follow-up messages against its image. By our reading of the rubrics, the missing item bears on a weighted goal in 26 of the 32.

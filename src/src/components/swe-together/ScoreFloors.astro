@@ -6,7 +6,6 @@ type Kind = 'regression' | 'other';
 interface Entry { task: string; score: number; kind: Kind | null }
 
 const tasks = data.tasks;
-const notRun = tasks.filter((t) => t.noop === null).map((t) => t.task);
 const ran = tasks.filter((t) => t.noop !== null);
 const kindOf = (credit: string | null): Kind => (credit === 'R' ? 'regression' : 'other');
 
@@ -24,7 +23,6 @@ for (const t of ran) {
 for (const b of bins) b.entries.sort((a, c) => c.score - a.score || a.task.localeCompare(c.task));
 
 const above = ran.filter((t) => (t.noop as number) > 0);
-const regressionOnly = above.filter((t) => t.credit === 'R').length;
 const tableRows = [...above].sort((a, b) => (b.noop as number) - (a.noop as number) || a.task.localeCompare(b.task));
 const creditLabel: Record<string, string> = {
   R: 'Regression checks only',
@@ -47,12 +45,7 @@ const zeroCount = bins[0].entries.length;
     aria-label={`Histogram of do-nothing test scores for ${ran.length} tasks. ${zeroCount} score exactly 0 and ${above.length} score above 0. Use arrow keys to move between bars.`}
   ></div>
   <figcaption class="swt-caption">
-    Test score with no changes, for the {ran.length} tasks that ran; 3 of 109 tasks could not run in our setup
-    ({notRun.join(', ')}). The bar at exactly 0 has its own column and is cut short: it holds {zeroCount} tasks.
-    The other bins are 0.1 wide and include their upper bound. Of the {above.length} tasks above 0,
-    {regressionOnly} get credit from regression checks only and {above.length - regressionOnly} get at least some
-    from checks that should have required the fix, or default credit. Hover, tap or focus a bar to list its tasks;
-    arrow keys move between bars.
+    Test scores for an empty answer, on the {ran.length} tasks I could run. The bar at 0 is cut short; hover over a bar to see its tasks.
   </figcaption>
   <details class="swt-details">
     <summary>Data: the {above.length} tasks that score above 0 with no changes</summary>

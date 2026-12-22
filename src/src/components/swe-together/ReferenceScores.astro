@@ -20,7 +20,6 @@ const plotted = refs
   }))
   .sort((p, q) => p.test - q.test || p.mean - q.mean || p.task.localeCompare(q.task));
 const noTest = refs.filter((t) => t.refTest === null);
-const atCorner = plotted.filter((p) => p.test === 1 && p.mean === 1).length;
 const passing = plotted.filter((p) => p.mean >= PASS).length;
 
 const modelList = (models: string[]) =>
@@ -43,12 +42,7 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
     aria-label={`Scatter plot of ${plotted.length} reference answers: test score against mean judge score. ${passing} are at or above the 0.85 pass line. Use arrow keys to move between points.`}
   ></div>
   <figcaption class="swt-caption">
-    Each point is one of the {plotted.length} reference answers with a test score: its score on the task's own tests
-    (x) against the mean of two judge passes with Claude Opus 4.6 (y). Many references share exact scores ({atCorner}
-    sit at 1.0 and 1.0), so coincident points are spread around their true position; the tooltip gives exact values.
-    Not shown: {noTest.map((t) => t.task).join(' and ')}, whose tests produced no score. Hover, tap or focus a point;
-    arrow keys move between points, ordered by test score. Leaderboard: best mean judge score among the {nModels}
-    models on togetherbench.com.
+    Each point is a reference answer, placed by its test score and mean judge score. Hover over a point for exact values.
   </figcaption>
   <details class="swt-details">
     <summary>Data: all {refs.length} reference answers</summary>
