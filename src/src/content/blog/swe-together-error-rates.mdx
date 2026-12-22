@@ -174,10 +174,10 @@ These four goals are worth 0.44 in total score. Notably, the public leaderboard 
 
 ## Partial information affects agents and judges
 
-`agent-swarm-task-4a881b` is one of several tasks where withheld or partial information affects verifier outcomes.
+In my audit, `agent-swarm-task-4a881b` was uniquely affected by both verifier-side and task-side omissions. This section describes several other tasks where outcomes are only affected by withheld or partial instructions to the judge or coding agent.
 
 ### `gemini-voyager-task-64c72f`
- Another example is `gemini-voyager-task-64c72f`, but for the opposite reason: the task fails to provide the _judge_ with critical scoring information. This task's rubric includes two goals totaling 0.20 which depend on review of the agent's chat replies (edited for clarity):
+As defined, `gemini-voyager-task-64c72f` fails to provide the _judge_ with critical scoring information. This task's rubric includes two goals totaling 0.20 which depend on review of the agent's chat replies (edited for clarity):
 
 <Scroll label="The two gemini-voyager-task-64c72f goals that grade the agent's replies" maxHeight="22rem" wrap>
 
@@ -187,9 +187,9 @@ These four goals are worth 0.44 in total score. Notably, the public leaderboard 
 
 </Scroll>
 
-Agent replies, however, are excluded from the judging environment. The judge only receives patches created by the agent. As a result, the score ceiling on this task is 0.80. It has been achieved by 27 of 45 public trials, and 16 models have achieved the score at least once. Officially, no model has passed this task. 
+Agent replies, however, are excluded from the judging environment, and the judge only receives patches created by the agent. As a result, the score ceiling on this task is 0.80. It has been achieved by 27 of 45 public trials, and 16 models have achieved the score at least once. Officially, no model has passed this task. 
 
-Our local Sonnet 5.5 run shows what gets lost. The agent replied in Chinese and named a real commit from the project's history as the source of the bug:
+One of my local Sonnet 5.5 trials shows the missing information. The agent replied in Chinese and named a real commit from the project's history as the source of the bug:
 
 <Scroll label="Agent reply excerpt with translation" maxHeight="22rem" wrap>
 
@@ -199,7 +199,7 @@ _Claude's translation:_ "This loop was introduced by commit 8ff844f of 2026-03-1
 
 </Scroll>
 
-The judge marked both goals as unmet:
+Despite this, the judge marked both goals as unmet:
 
 <Scroll label="Judge evidence for goal_identify_bug_introduction" maxHeight="22rem" wrap>
 
@@ -211,9 +211,11 @@ The rubric for that goal says "[t]he judge works only from the agent's trajector
 
 <p class="swt-caption">My local Sonnet 5.5 run, which the judge scored 0.80 ([Appendix E](#appendix-e)).</p>
 
-There are three tasks taken from the Pi monorepo - `pi-mono-auto-90748a5d`, `pi-mono-auto-cad40af4` and `pi-mono-tool-execution-write-error` - which directly reference a GitHub pull request or issue in the first sentence of the task. Tasks `pi-mono-auto-90748a5d` and `pi-mono-auto-cad40af4` have one trial scored above $\tau=0.85$ across 89 total trials. The third has none across 45.
-
 ### `pi-mono-auto-90748a5d`
+
+Omitted information also manifests as rejected network retrieval attempts. Both `pi-mono-auto-90748a5d` and `pi-mono-auto-cad40af4` suffer from this, and have one trial scored above $\tau=0.85$ across 89 total trials.
+
+We start with `pi-mono-auto-90748a5d`:
 
 <PromptExcerpt label="Opening prompt · pi-mono-auto-90748a5d" maxHeight="22rem">
 
@@ -256,7 +258,7 @@ If no issues are found, say so under Bad and Ugly.
 
 </PromptExcerpt>
 
-Task `90748a5d` suffers from the same issue as the Gemini task, where agent information does not persist to the judge. Its judging rubric goals awarding 0.25 to non-patch information provided by the agent which never make it to the judge. No trial score has exceeded 0.75 on this task.
+`90748a5d` suffers from the same issue as the Gemini task, where agent information does not persist to the judge. Its judging rubric goals awarding 0.25 to non-patch information provided by the agent which never make it to the judge. No trial score has exceeded 0.75 on this task.
 
 <Scroll label="Judge's goal scores for pi-mono-auto-90748a5d" maxHeight="none">
 
@@ -360,7 +362,7 @@ Do NOT implement unless explicitly asked. Analyze and propose only.
 
 </PromptExcerpt>
 
-Task `pi-mono-tool-execution-write-error` has the same problem, plus two rubric goals which pull against each other. One goal, worth 0.22, asks for a test extension which forces the write tool to fail. It only has to exist "at some point during the trajectory", but the judge never sees the trajectory. Another goal, worth 0.16, requires that extension to be removed and the fix committed. A single final patch can't show both, so the score ceiling on this task is 0.84, which is also what the reference solution scores. No public trial score has exceeded 0.62 on this task: 13 of 45 trials scored 0.62, and the other 32 scored 0.[^lb-display]
+Task `pi-mono-tool-execution-write-error` has the same problem as the previous two `pi-mono` tasks, plus two rubric goals which pull against each other. One goal asks for mid-trajectory evidence of a test extension, which - as we've previously established - never makes it to the judge. The other asks for the _removal_ of said test extension. The SWE-Together run harness makes this impossible, because commits are all collapsed into a single patch. These issues lead to a de-facto score ceiling of 0.84, and the task cannot pass as constructed.
 
 <Scroll label="Judge's goal scores for pi-mono-tool-execution-write-error" maxHeight="none">
 
@@ -375,9 +377,15 @@ Task `pi-mono-tool-execution-write-error` has the same problem, plus two rubric 
 
 <p class="swt-caption">The better of my two local Sonnet 5.5 runs. A bug in my adapter cost it `goal_3` ([Appendix E](#appendix-e)).</p>
 
+No public trial score has exceeded 0.62 on this task: 13 of 45 trials scored 0.62, and the other 32 scored 0.[^lb-display]
+
 ### How common is missing information?
 
 These aren't isolated cases: 32 of the benchmark's 109 tasks refer to something the agent can't access, like a blocked link or a missing file (<a href="#appendix-g" id="cite-appendix-g">Appendix G</a>). That doesn't always doom a task, though. 22 of 23 models pass `pi-mono-auto-a4fca584`, even though its issue link is blocked.
+
+## Conclusion
+
+Benchmark design requires significant effort. Model capabilities are rapidly evolving, and eval tasks, environments and verifiers must challenge these models while defending against answer leakage and non-deterministic judging. SWE-Together offers an informative, open-source example which mostly succeeds in balancing these goals. I'm grateful to the authors for sharing their work publicly, as I've learned tremendously from it.
 
 ## AI disclosure
 
