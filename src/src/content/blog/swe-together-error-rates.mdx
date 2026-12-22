@@ -464,10 +464,10 @@ Claude Code 2.1.336 with Sonnet 5.5 at high effort, run on 2026-12-04 through my
 
 | Task | Run shown | Other run | Notes |
 | --- | --- | --- | --- |
-| `agent-swarm-task-4a881b` | 0.28 | | |
-| `gemini-voyager-task-64c72f` | 0.80 | | |
+| `agent-swarm-task-4a881b` | 0.28 | 0.36 | Bun crashed on my machine in both runs. |
+| `gemini-voyager-task-64c72f` | 0.80 | 0.80 | |
 | `pi-mono-auto-90748a5d` | 0.65 | 0 | Its patch was empty. |
-| `pi-mono-auto-cad40af4` | 0.50 | 0.35 | A bug in my adapter kept the agent from running commands with arguments, so it never tested this fix. |
+| `pi-mono-auto-cad40af4` | 0.50 | 0.35 | In the run shown, a bug in my adapter kept the agent from running commands with arguments, so it never tested this fix. |
 | `pi-mono-tool-execution-write-error` | 0.84 | 0.62 | The adapter bug blocked the agent's commands for removing the extension and committing. |
 
 </Scroll>
