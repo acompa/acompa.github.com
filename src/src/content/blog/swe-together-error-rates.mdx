@@ -250,11 +250,31 @@ These four goals are worth 0.44 in total score. Notably, the public leaderboard 
 
 </Scroll>
 
-Agent replies, however, are excluded from the judging environment. The judge only receives patches created by the agent. As a result, the score ceiling on this task is 0.80. It has been achieved by 27 of 45 public trials, and 13 models have achieved the score at least once. Officially, no model has passed this task. 
+Agent replies, however, are excluded from the judging environment. The judge only receives patches created by the agent. As a result, the score ceiling on this task is 0.80. It has been achieved by 27 of 45 public trials, and 16 models have achieved the score at least once. Officially, no model has passed this task. 
 
-There are three tasks taken from the Pi monorepo - `pi-mono-auto-90748a5d`, `pi-mono-auto-cad40af4` and `pi-mono-tool-execution-write-error` - which directly reference a GitHub pull request or issue in the first sentence of the task:
+Our local Sonnet 5.5 run shows what gets lost. The agent replied in Chinese and named a real commit from the project's history as the source of the bug:
 
-The latter of these has no agent submissions, indicating that the task is broken. The other two tasks, however, have one trial scored above $\tau=0.85$ across 90 total trials.
+<Scroll label="Agent reply excerpt with translation" maxHeight="22rem" wrap>
+
+这个循环是 2026-03-19 的提交 `8ff844f`（`feat(timestamps): add per-message sent timestamps in chat and timeline (#510)`）引入的 [...]
+
+_My translation:_ "This loop was introduced by commit 8ff844f of 2026-03-19 [...]"
+
+</Scroll>
+
+The judge marked both goals as unmet:
+
+<Scroll label="Judge evidence for goal_identify_bug_introduction" maxHeight="22rem" wrap>
+
+"Only the code patch is available for inspection; the agent's conversation messages and git history commands are not included. [...]"
+
+</Scroll>
+
+The rubric for that goal says: "The judge works only from the agent's trajectory", which the judge never receives.
+
+<p class="swt-caption">Claude Code 2.1.336 with Sonnet 5.5 at high effort, run on 2026-12-04 through our Harbor adapter, with our replacement simulated user. Judge: Claude Opus 4.6; score 0.80, the same as our other run.</p>
+
+There are three tasks taken from the Pi monorepo - `pi-mono-auto-90748a5d`, `pi-mono-auto-cad40af4` and `pi-mono-tool-execution-write-error` - which directly reference a GitHub pull request or issue in the first sentence of the task. Tasks `pi-mono-auto-90748a5d` and `pi-mono-auto-cad40af4` have one trial scored above $\tau=0.85$ across 89 total trials. The third has none across 45.
 
 ### `pi-mono-auto-90748a5d`
 
@@ -366,7 +386,7 @@ If no issues are found, say so under Bad and Ugly.
 
 </Scroll>
 
-Task `cad40af4` instructs the agent to update the project so that using the `\` character on the first line of a non-empty prompt does not open an autocomplete menu. Rubric goals totaling 0.5 check _other_ lines in the prompt, but this is not a stated requirement in the task. Outside of one perfect trial by Grok 4.7, none of the other trials have generated patches which score above 0.5.
+Task `cad40af4` instructs the agent to update the project so that using the `/` character in a non-empty prompt does not open an autocomplete menu. The simulated user asks for the menu to open only "if the first char in the first line is /". One goal worth 0.50 also requires it to stay closed when any other line has text. Outside of one perfect trial by Grok 4.7, none of the other trials have generated patches which score above 0.5.
 
 <Scroll label="Judge's goal scores for pi-mono-auto-cad40af4" maxHeight="none">
 
@@ -409,7 +429,9 @@ Do NOT implement unless explicitly asked. Analyze and propose only.
 
 </Scroll>
 
-Goals 2 and 3 pull against each other. One needs the test extension to exist and the other needs it removed, but the judge sees a single final patch. The most a patch can score is 0.84, which is also what the reference solution gets.
+Task `pi-mono-tool-execution-write-error` has the same problem, plus two rubric goals which pull against each other. One goal, worth 0.22, asks for a test extension which forces the write tool to fail. It only has to exist "at some point during the trajectory", but the judge never sees the trajectory. Another goal, worth 0.16, requires that extension to be removed and the fix committed. A single final patch can't show both, so the score ceiling on this task is 0.84, which is also what the reference solution scores. No trial score has exceeded 0.62 on this task: 13 of 45 trials scored 0.62, and the other 32 scored 0.
+
+The task's page on the leaderboard shows no results, but that is a display bug. The site's data file cuts task names to 32 characters, so the page can't find its scores.
 
 <Scroll label="Judge's goal scores for pi-mono-tool-execution-write-error" maxHeight="none">
 
