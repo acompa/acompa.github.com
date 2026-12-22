@@ -365,3 +365,116 @@
 .swt-count.swt-count-pct {
   font-size: 10px;
 }
+
+/* Reference scatter with its confusion matrix beside it; stacked on narrow screens. */
+.swt-refs-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 63fr) minmax(0, 37fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (max-width: 640px) {
+  .swt-refs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .swt-matrix-wrap {
+    padding-top: 0;
+  }
+}
+
+.swt-matrix-wrap {
+  position: relative;
+  padding-top: 34px;
+}
+
+.swt-matrix {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 4px;
+  table-layout: fixed;
+  margin: 0;
+}
+
+.swt-matrix caption {
+  caption-side: top;
+  text-align: left;
+  color: var(--text-muted);
+  font-size: 12px;
+  padding: 0 0 0.35rem 4px;
+}
+
+.swt-matrix th,
+.swt-matrix .swt-total {
+  font-weight: 400;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+  padding: 0.15rem 0.2rem;
+  line-height: 1.25;
+  border: 0;
+  background: none;
+}
+
+.swt-matrix tbody th {
+  text-align: right;
+  width: 24%;
+}
+
+.swt-matrix tr > :last-child {
+  width: 12%;
+}
+
+.swt-matrix td {
+  border: 0;
+}
+
+.swt-matrix .swt-cell {
+  background: color-mix(in srgb, var(--accent) var(--swt-cell), var(--bg));
+  color: var(--text);
+  text-align: center;
+  vertical-align: middle;
+  padding: 0.55rem 0.2rem;
+  border-radius: 3px;
+  cursor: pointer;
+  outline: none;
+}
+
+.swt-matrix .swt-cell:focus-visible,
+.swt-matrix .swt-cell.swt-active {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+.swt-cell-name {
+  display: block;
+  font-size: 12px;
+}
+
+.swt-cell-n {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.swt-cell-pct {
+  display: block;
+  font-size: 12px;
+}
+
+.swt-edge {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.6;
+}
+
+.swt-dimmed .swt-pt:not(.swt-hl) {
+  opacity: 0.15;
+}
+
+.swt-dimmed .swt-pt.swt-hl {
+  stroke: var(--text);
+  stroke-width: 2;
+}

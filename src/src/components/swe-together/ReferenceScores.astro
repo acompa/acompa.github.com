@@ -22,6 +22,22 @@ const plotted = refs
 const noTest = refs.filter((t) => t.refTest === null);
 const passing = plotted.filter((p) => p.mean >= PASS).length;
 
+// Confusion matrix: passes all of its tests (test score 1.0) against passes the judge (mean at or above PASS).
+const EPS = 1e-9;
+const allTests = (p: { test: number }) => p.test >= 1 - EPS;
+const judgePass = (p: { mean: number }) => p.mean >= PASS - EPS;
+const cellKey = (p: { test: number; mean: number }) => `${allTests(p) ? 't' : 'f'}${judgePass(p) ? 'j' : 'n'}`;
+const cellTasks = (key: string) => plotted.filter((p) => cellKey(p) === key).map((p) => p.task).sort();
+const matrix = [
+  { label: 'Judge passes', cells: [{ key: 'tj', name: 'both pass' }, { key: 'fj', name: 'judge only' }] },
+  { label: 'Judge fails', cells: [{ key: 'tn', name: 'tests only' }, { key: 'fn', name: 'both fail' }] },
+].map((row) => ({ ...row, cells: row.cells.map((c) => ({ ...c, tasks: cellTasks(c.key) })) }));
+const maxCell = Math.max(...matrix.flatMap((r) => r.cells.map((c) => c.tasks.length)));
+const sharePct = (n: number) => `${Math.round((n / plotted.length) * 100)}%`;
+const tint = (n: number) => Math.round(6 + (n / maxCell) * 40);
+const colTotals = [0, 1].map((k) => matrix.reduce((sum, r) => sum + r.cells[k].tasks.length, 0));
+const matrixSummary = matrix.flatMap((r) => r.cells).map((c) => `${c.tasks.length} ${c.name}`).join(', ');
+
 const modelList = (models: string[]) =>
   models.length <= 3 ? models.join(', ') : `${models.slice(0, 3).join(', ')} and ${models.length - 3} more`;
 const tableRows = [...plotted, ...noTest.map((t) => ({
@@ -35,14 +51,57 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
     <li><span class="swt-swatch swt-swatch-dot swt-swatch-strong"></span>Below 0.85</li>
     <li><span class="swt-swatch swt-swatch-dash"></span>Pass line (judge score 0.85)</li>
   </ul>
-  <div
-    class="swt-plot"
-    data-swt-refs={JSON.stringify({ pass: PASS, nModels, points: plotted })}
-    role="group"
-    aria-label={`Scatter plot of ${plotted.length} reference answers: test score against mean judge score. ${passing} are at or above the 0.85 pass line. Use arrow keys to move between points.`}
-  ></div>
+  <div class="swt-refs-grid">
+    <div
+      class="swt-plot"
+      data-swt-refs={JSON.stringify({ pass: PASS, nModels, points: plotted })}
+      role="group"
+      aria-label={`Scatter plot of ${plotted.length} reference answers: test score against mean judge score. ${passing} are at or above the 0.85 pass line. Use arrow keys to move between points.`}
+    ></div>
+    <div class="swt-matrix-wrap" data-swt-matrix={JSON.stringify(Object.fromEntries(matrix.flatMap((r) => r.cells).map((c) => [c.key, { name: c.name, tasks: c.tasks }])))}>
+      <table class="swt-matrix">
+        <caption>The same {plotted.length} reference answers</caption>
+        <thead>
+          <tr>
+            <td></td>
+            <th scope="col">All tests pass</th>
+            <th scope="col">Some tests fail</th>
+            <td></td>
+          </tr>
+        </thead>
+        <tbody>
+          {matrix.map((row) => (
+            <tr>
+              <th scope="row">{row.label}</th>
+              {row.cells.map((c) => (
+                <td
+                  class="swt-cell"
+                  style={`--swt-cell: ${tint(c.tasks.length)}%`}
+                  data-cell={c.key}
+                  tabindex="0"
+                  aria-label={`${row.label}, ${c.key[0] === 't' ? 'all tests pass' : 'some tests fail'}: ${c.tasks.length} (${sharePct(c.tasks.length)}), ${c.name}`}
+                >
+                  <span class="swt-cell-name">{c.name}</span>
+                  <span class="swt-cell-n">{c.tasks.length}</span>
+                  <span class="swt-cell-pct">{sharePct(c.tasks.length)}</span>
+                </td>
+              ))}
+              <td class="swt-total">{row.cells.reduce((sum, c) => sum + c.tasks.length, 0)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td></td>
+            {colTotals.map((n) => <td class="swt-total">{n}</td>)}
+            <td class="swt-total">{plotted.length}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
   <figcaption class="swt-caption">
-    Each point is a reference answer, placed by its test score and mean judge score. Hover over a point for exact values.
+    Each point is a reference answer, placed by its test score and mean judge score. The table splits the same answers by whether they pass every test and the judge; hover over or tap a cell to find its points.
   </figcaption>
   <details class="swt-details">
     <summary>Data: all {refs.length} reference answers</summary>
@@ -68,6 +127,7 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
           ))}
         </tbody>
       </table>
+      <p>Of the {plotted.length} with a test score: {matrixSummary}.</p>
     </div>
   </details>
 </figure>
@@ -147,6 +207,7 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
       }
     }
     svgEl('rect', { x: fx0, y: fy0, width: innerW, height: innerH, fill: 'none', class: 'swt-grid' }, svg);
+    svgEl('line', { class: 'swt-edge', x1: sx(1), x2: sx(1), y1: fy0, y2: fy1 }, svg);
     svgEl('line', { class: 'swt-passline', x1: fx0, x2: fx1, y1: sy(payload.pass), y2: sy(payload.pass) }, svg);
     const pt = svgEl('text', { class: 'swt-passtick', x: fx0 - 6, y: sy(payload.pass) + 4, 'text-anchor': 'end' }, svg);
     pt.textContent = '.85';
@@ -166,6 +227,7 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
         r: R,
         role: 'img',
       }, svg);
+      c.dataset.cell = `${p.test >= 1 - 1e-9 ? 't' : 'f'}${p.mean >= payload.pass - 1e-9 ? 'j' : 'n'}`;
       c.setAttribute('aria-label', `${p.task}: test ${fmt(p.test)}, judge ${fmt(p.a)} and ${fmt(p.b)}, mean ${fmtMean(p.mean)}`);
       return c;
     });
@@ -191,6 +253,48 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
       state.focus = wired.current();
       wired.dispose();
     };
+  }
+
+  // Matrix cells: highlight their points in the scatter and list their tasks.
+  const CELL_LIST_LIMIT = 10;
+  for (const wrap of document.querySelectorAll<HTMLElement>('[data-swt-matrix]')) {
+    const cells = JSON.parse(wrap.dataset.swtMatrix ?? '{}') as Record<string, { name: string; tasks: string[] }>;
+    const plot = wrap.closest('figure')?.querySelector<HTMLElement>('[data-swt-refs]');
+    const tip = createTooltip(wrap);
+    const clear = () => {
+      tip.hide();
+      plot?.querySelector('svg')?.classList.remove('swt-dimmed');
+      plot?.querySelectorAll('.swt-pt.swt-hl').forEach((c) => c.classList.remove('swt-hl'));
+      wrap.querySelectorAll('.swt-cell.swt-active').forEach((c) => c.classList.remove('swt-active'));
+    };
+    const show = (td: HTMLElement) => {
+      clear();
+      const key = td.dataset.cell as string;
+      const info = cells[key];
+      td.classList.add('swt-active');
+      plot?.querySelector('svg')?.classList.add('swt-dimmed');
+      plot?.querySelectorAll<SVGCircleElement>(`.swt-pt[data-cell="${key}"]`).forEach((c) => c.classList.add('swt-hl'));
+      const shown = info.tasks.slice(0, CELL_LIST_LIMIT);
+      const more = info.tasks.length - shown.length;
+      const wr = wrap.getBoundingClientRect(), r = td.getBoundingClientRect();
+      tip.show(
+        { title: `${info.name}: ${info.tasks.length}`, lines: shown, note: more > 0 ? `and ${more} more` : undefined },
+        r.left - wr.left + r.width / 2,
+        r.top - wr.top,
+      );
+      // Sit below the table so the list never covers the cells.
+      const el = wrap.querySelector<HTMLElement>('.swt-tooltip');
+      const table = wrap.querySelector('table');
+      if (el && table) el.style.top = `${Math.round(table.getBoundingClientRect().bottom - wr.top + 6)}px`;
+    };
+    for (const td of wrap.querySelectorAll<HTMLElement>('.swt-cell')) {
+      td.addEventListener('pointerenter', () => show(td));
+      td.addEventListener('pointerleave', clear);
+      td.addEventListener('focus', () => show(td));
+      td.addEventListener('blur', clear);
+      td.addEventListener('click', () => (td.classList.contains('swt-active') ? clear() : show(td)));
+      td.addEventListener('keydown', (e) => { if (e.key === 'Escape') { clear(); td.blur(); } });
+    }
   }
 
   for (const host of document.querySelectorAll<HTMLElement>('[data-swt-refs]')) {
