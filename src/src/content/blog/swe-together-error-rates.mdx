@@ -72,7 +72,7 @@ Separately, `pi-mono-auto-d3b2130d` shows how a rubric can reward the wrong beha
 
 Those three repositories don't exist in the task's environment, however. What's more, the rubric gives full credit for editing the current repository's packages _instead_ of adding it to those directories. That goal contributes 0.20, and agents which (reasonably) skip the goal can only achieve a score of 0.8 - just below $\tau$. Notably, the reference answer only updates documentation and fails for exactly this reason.
 
-When I ran this task 14 times across seven models,[d3b-runs] six trials edited the current repository's packages without being asked. Those six trials scored 1.0, while the other eight trials topped out at 0.80. 
+When I ran this task 14 times across seven models,[^d3b-runs] six trials edited the current repository's packages without being asked. Those six trials scored 1.0, while the other eight trials topped out at 0.80. 
 
 ### Exploring reference answers
 
@@ -482,4 +482,4 @@ One caveat: Claude Opus 4.6 is also the benchmark's judge, and several Claude mo
 
 [^missing-info]: Counted with Claude's help, by checking the files, links, plans and issue numbers in each task's opening prompt and follow-up messages against its image. By our reading of the rubrics, the missing item bears on a weighted goal in 26 of the 32.
 
-[^d3b-runs] Two trials per model, using the benchmark's own runner with OpenCode and Claude Opus 4.6 as the judge: GLM-5.1, GLM-5.4, DeepSeek V4 Pro (June and 0813 releases), Kimi K3, Sonnet 5.5 and Opus 5.5.
+[^d3b-runs]: Two trials per model, using the benchmark's own runner with OpenCode and Claude Opus 4.6 as the judge: GLM-5.1, GLM-5.4, DeepSeek V4 Pro (June and 0813 releases), Kimi K3, Sonnet 5.5 and Opus 5.5.
