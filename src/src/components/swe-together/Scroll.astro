@@ -5,12 +5,13 @@ interface Props {
   label: string;
   maxHeight?: string;
   wrap?: boolean;
+  class?: string;
 }
 
-const { label, maxHeight = '24rem', wrap = false } = Astro.props;
+const { label, maxHeight = '24rem', wrap = false, class: className } = Astro.props;
 ---
 <div
-  class:list={['swt-scroll', { 'swt-wrap': wrap }]}
+  class:list={['swt-scroll', className, { 'swt-wrap': wrap }]}
   style={`--swt-max-height: ${maxHeight}`}
   tabindex="0"
   role="region"

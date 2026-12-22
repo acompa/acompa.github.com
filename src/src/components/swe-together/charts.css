@@ -333,6 +333,19 @@
   white-space: nowrap;
 }
 
+/* A wide last column keeps long notes from stretching rows on phones. */
+.swt-scroll.swt-notes-col td:last-child {
+  min-width: 16rem;
+}
+
+.swt-scroll.swt-missing-info td:nth-child(2) {
+  min-width: 13rem;
+}
+
+.swt-scroll.swt-missing-info td:nth-child(3) {
+  min-width: 9rem;
+}
+
 .swt-scroll td.swt-task {
   font-family: 'Overpass Mono', 'Courier New', monospace;
   font-size: 0.74rem;
