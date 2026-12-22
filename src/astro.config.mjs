@@ -5,6 +5,43 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import devEditor from './integrations/dev-editor/index.mjs';
 
+const codeBlockFrameTransformer = {
+  name: 'code-block-frame',
+  root(hast) {
+    const pre = hast.children[0];
+    if (!pre || pre.type !== 'element' || pre.tagName !== 'pre') return;
+
+    const rawLang = typeof pre.properties?.dataLanguage === 'string'
+      ? pre.properties.dataLanguage
+      : '';
+    const displayLang = rawLang && rawLang !== 'plaintext' ? rawLang : '';
+
+    hast.children = [
+      {
+        type: 'element',
+        tagName: 'div',
+        properties: {
+          className: ['code-block'],
+          ...(displayLang ? { dataLanguage: displayLang } : {}),
+        },
+        children: [
+          {
+            type: 'element',
+            tagName: 'button',
+            properties: {
+              type: 'button',
+              className: ['code-block-copy'],
+              ariaLabel: 'Copy code to clipboard',
+            },
+            children: [{ type: 'text', value: 'Copy' }],
+          },
+          pre,
+        ],
+      },
+    ];
+  },
+};
+
 export default defineConfig({
   site: 'https://acompa.net',
   base: '/',
@@ -15,9 +52,10 @@ export default defineConfig({
     rehypePlugins: [rehypeKatex],
     shikiConfig: {
       themes: {
-        light: 'github-light',
-        dark: 'github-dark',
+        light: 'gruvbox-light-soft',
+        dark: 'gruvbox-dark-medium',
       },
+      transformers: [codeBlockFrameTransformer],
     },
   },
   redirects: {

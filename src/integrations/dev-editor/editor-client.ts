@@ -4,6 +4,43 @@ import '@milkdown/crepe/theme/frame.css';
 import 'katex/dist/katex.min.css';
 import './editor.css';
 
+let hmrRefreshTimer: number | null = null;
+let saveFallbackRefreshTimer: number | null = null;
+
+function cancelPendingPreviewSync() {
+  if (hmrRefreshTimer !== null) {
+    window.clearTimeout(hmrRefreshTimer);
+    hmrRefreshTimer = null;
+  }
+  if (saveFallbackRefreshTimer !== null) {
+    window.clearTimeout(saveFallbackRefreshTimer);
+    saveFallbackRefreshTimer = null;
+  }
+}
+
+function scheduleHmrPreviewRefresh() {
+  if (saveFallbackRefreshTimer !== null) {
+    window.clearTimeout(saveFallbackRefreshTimer);
+    saveFallbackRefreshTimer = null;
+  }
+  if (hmrRefreshTimer !== null) {
+    window.clearTimeout(hmrRefreshTimer);
+  }
+  hmrRefreshTimer = window.setTimeout(() => {
+    hmrRefreshTimer = null;
+    if (activeUrlSlug) {
+      void refreshPreview(activeUrlSlug, { waitForNewRoute: false, delayMs: 0 });
+    }
+  }, 120);
+}
+
+if (import.meta.hot) {
+  import.meta.hot.on('vite:beforeFullReload', (payload: { path?: string }) => {
+    payload.path = '/__editor-prevent-reload.html';
+    scheduleHmrPreviewRefresh();
+  });
+}
+
 type PostExt = '.md' | '.mdx';
 
 interface PostFrontmatter {
@@ -35,7 +72,9 @@ type LayoutMode = 'write' | 'split' | 'preview';
 type FilterMode = 'all' | 'drafts' | 'published';
 
 const studioEl = document.getElementById('editor-app')!;
-const toggleSidebarBtn = document.getElementById('toggle-sidebar-btn') as HTMLButtonElement;
+const postSwitcherBtn = document.getElementById('post-switcher-btn') as HTMLButtonElement;
+const postSwitcherPopover = document.getElementById('post-switcher-popover')!;
+const postSwitcherBackdrop = document.getElementById('post-switcher-backdrop')!;
 const currentSlugLabel = document.getElementById('current-slug-label')!;
 const saveStatusEl = document.getElementById('save-status')!;
 const statusDraftBtn = document.getElementById('status-draft-btn') as HTMLButtonElement;
@@ -73,8 +112,13 @@ const previewPane = document.getElementById('preview-pane')!;
 const splitDivider = document.getElementById('split-divider')!;
 const previewUrlEl = document.getElementById('preview-url')!;
 const refreshPreviewBtn = document.getElementById('refresh-preview-btn') as HTMLButtonElement;
-const previewIframe = document.getElementById('preview-iframe') as HTMLIFrameElement;
+const previewIframeA = document.getElementById('preview-iframe-a') as HTMLIFrameElement;
+const previewIframeB = document.getElementById('preview-iframe-b') as HTMLIFrameElement;
 const previewOverlay = document.getElementById('preview-overlay')!;
+
+let activePreviewFrame: HTMLIFrameElement = previewIframeA;
+let stagingPreviewFrame: HTMLIFrameElement = previewIframeB;
+let activePreviewPath: string | null = null;
 
 const newPostDialog = document.getElementById('new-post-dialog') as HTMLDialogElement;
 const newPostForm = document.getElementById('new-post-form') as HTMLFormElement;
@@ -104,12 +148,18 @@ let filterMode: FilterMode = 'all';
 let crepe: Crepe | null = null;
 let isDirty = false;
 let isSaving = false;
-let inFlightSave: Promise<boolean> | null = null;
+let saveQueued = false;
+let activeSavePromise: Promise<boolean> | null = null;
+let editRevision = 0;
+let postSessionId = 0;
 let openRequestId = 0;
+let postSwitcherOpen = false;
 let autosaveTimer: number | null = null;
 let slugEditedManually = false;
 let suppressEditorEvents = false;
 let previewRequestId = 0;
+let previewOverlayTimer: number | null = null;
+const frameLoadCleanups = new WeakMap<HTMLIFrameElement, () => void>();
 
 function todayYmd(): string {
   const now = new Date();
@@ -170,7 +220,26 @@ function syncMetadataInputs() {
   syncStatusButtons();
 }
 
-function renderSidebar() {
+function positionPostSwitcher() {
+  const rect = postSwitcherBtn.getBoundingClientRect();
+  const popoverWidth = Math.min(320, window.innerWidth - 24);
+  const left = Math.min(Math.max(12, rect.left), window.innerWidth - popoverWidth - 12);
+  const top = Math.min(rect.bottom + 6, Math.max(12, window.innerHeight - 160));
+  postSwitcherPopover.style.left = `${left}px`;
+  postSwitcherPopover.style.top = `${top}px`;
+}
+
+function setPostSwitcherOpen(open: boolean) {
+  postSwitcherOpen = open;
+  postSwitcherBtn.setAttribute('aria-expanded', String(open));
+  postSwitcherPopover.hidden = !open;
+  postSwitcherBackdrop.hidden = !open;
+  if (open) {
+    positionPostSwitcher();
+  }
+}
+
+function renderPostList() {
   postListEl.innerHTML = '';
 
   const filtered = posts.filter((post) => {
@@ -194,15 +263,15 @@ function renderSidebar() {
     const li = document.createElement('li');
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'post-sidebar-item';
+    btn.className = 'post-switcher-item';
     btn.dataset.selected = String(post.slug === activeSlug);
 
     const title = document.createElement('span');
-    title.className = 'post-sidebar-title';
+    title.className = 'post-switcher-title';
     title.textContent = post.title || post.slug;
 
     const meta = document.createElement('span');
-    meta.className = 'post-sidebar-meta';
+    meta.className = 'post-switcher-meta';
 
     const dateSpan = document.createElement('span');
     dateSpan.textContent = post.pubDate || '';
@@ -232,6 +301,7 @@ function renderSidebar() {
     btn.appendChild(title);
     btn.appendChild(meta);
     btn.addEventListener('click', () => {
+      setPostSwitcherOpen(false);
       if (post.slug !== activeSlug) {
         void openPost(post.slug);
       }
@@ -249,7 +319,7 @@ async function fetchPostList(): Promise<PostSummary[]> {
   }
   const data = (await res.json()) as { posts: PostSummary[] };
   posts = data.posts;
-  renderSidebar();
+  renderPostList();
   return posts;
 }
 
@@ -346,6 +416,7 @@ function getCurrentBody(): string {
 }
 
 function markDirty() {
+  editRevision += 1;
   isDirty = true;
   setSaveStatus('dirty', 'Unsaved');
   if (autosaveCheckbox.checked) {
@@ -379,85 +450,219 @@ async function waitForPostRoute(slug: string, maxAttempts = 12): Promise<boolean
   return false;
 }
 
-async function refreshPreview(slug: string, waitForNewRoute = false) {
+function clearOverlay() {
+  if (previewOverlayTimer !== null) {
+    window.clearTimeout(previewOverlayTimer);
+    previewOverlayTimer = null;
+  }
+  previewOverlay.hidden = true;
+}
+
+function loadFrame(frame: HTMLIFrameElement, url: string, timeoutMs = 4000): Promise<boolean> {
+  const prevCleanup = frameLoadCleanups.get(frame);
+  if (prevCleanup) {
+    prevCleanup();
+  }
+
+  let expectedToken: string | null = null;
+  try {
+    expectedToken = new URL(url, window.location.origin).searchParams.get('_t');
+  } catch {
+    expectedToken = null;
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+
+    const cleanup = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      frame.removeEventListener('load', handleLoad);
+      frame.removeEventListener('error', handleError);
+      if (frameLoadCleanups.get(frame) === cleanup) {
+        frameLoadCleanups.delete(frame);
+      }
+    };
+
+    const cancel = () => {
+      cleanup();
+      resolve(false);
+    };
+
+    const handleLoad = () => {
+      try {
+        const currentHref = frame.contentWindow?.location.href ?? '';
+        if (!currentHref || currentHref === 'about:blank') {
+          return;
+        }
+        if (expectedToken !== null) {
+          const currentToken = new URL(currentHref).searchParams.get('_t');
+          if (currentToken !== expectedToken) {
+            return;
+          }
+        }
+      } catch {
+        // Ignore cross-origin inspection errors and accept load
+      }
+      cleanup();
+      resolve(true);
+    };
+
+    const handleError = () => {
+      cleanup();
+      resolve(false);
+    };
+
+    const timer = window.setTimeout(() => {
+      cleanup();
+      resolve(false);
+    }, timeoutMs);
+
+    frameLoadCleanups.set(frame, cancel);
+    frame.addEventListener('load', handleLoad);
+    frame.addEventListener('error', handleError);
+    frame.src = url;
+  });
+}
+
+async function refreshPreview(
+  slug: string,
+  options: { waitForNewRoute?: boolean; delayMs?: number } = {},
+) {
   const reqId = ++previewRequestId;
   const targetPath = `/posts/${encodeURIComponent(slug)}/`;
   previewUrlEl.textContent = targetPath;
   openPostLink.href = targetPath;
 
-  let savedScrollY = 0;
-  let samePost = false;
-  try {
-    const currentUrl = previewIframe.contentWindow?.location.pathname;
-    if (currentUrl === targetPath) {
-      samePost = true;
-      savedScrollY = previewIframe.contentWindow?.scrollY ?? 0;
+  const samePost = activePreviewPath === targetPath;
+
+  if (previewOverlayTimer !== null) {
+    window.clearTimeout(previewOverlayTimer);
+  }
+  previewOverlayTimer = window.setTimeout(() => {
+    if (reqId === previewRequestId) {
+      previewOverlay.hidden = false;
     }
-  } catch {
-    // Ignore cross-origin or uninitialized iframe errors
-  }
+  }, 250);
 
-  previewOverlay.hidden = false;
-  if (waitForNewRoute) {
-    await waitForPostRoute(slug);
-  } else {
-    // Brief pause so Astro's content collection watcher finishes ingesting the file write
-    await new Promise((r) => window.setTimeout(r, 180));
-  }
+  try {
+    if (options.waitForNewRoute) {
+      await waitForPostRoute(slug);
+    } else if ((options.delayMs ?? 0) > 0) {
+      await new Promise((r) => window.setTimeout(r, options.delayMs));
+    }
 
-  if (reqId !== previewRequestId) return;
+    if (reqId !== previewRequestId) return;
 
-  const restoreScroll = () => {
-    previewOverlay.hidden = true;
-    if (samePost && savedScrollY > 0) {
+    const targetFrame = stagingPreviewFrame;
+    const nextUrl = `${targetPath}?__editor_preview=1&_t=${Date.now()}`;
+    const loaded = await loadFrame(targetFrame, nextUrl);
+
+    if (reqId !== previewRequestId || !loaded) return;
+
+    try {
+      const fontsReady = targetFrame.contentDocument?.fonts?.ready;
+      if (fontsReady) {
+        await Promise.race([
+          fontsReady,
+          new Promise<void>((resolve) => window.setTimeout(resolve, 200)),
+        ]);
+      }
+    } catch {
+      // Ignore font readiness errors on unreachable or blank documents
+    }
+
+    if (reqId !== previewRequestId) return;
+
+    if (samePost && studioEl.dataset.layout !== 'write') {
       try {
-        previewIframe.contentWindow?.scrollTo(0, savedScrollY);
+        if (activePreviewFrame.contentWindow?.location.pathname === targetPath) {
+          const liveScrollY = activePreviewFrame.contentWindow?.scrollY ?? 0;
+          targetFrame.contentWindow?.scrollTo(0, liveScrollY);
+        }
       } catch {
-        // Ignore
+        // Ignore cross-origin or uninitialized iframe errors
       }
     }
-    previewIframe.removeEventListener('load', restoreScroll);
-  };
 
-  previewIframe.addEventListener('load', restoreScroll);
-  const bust = `?_t=${Date.now()}`;
-  previewIframe.src = `${targetPath}${bust}`;
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+
+    if (reqId !== previewRequestId) return;
+
+    const previousActive = activePreviewFrame;
+    activePreviewFrame = targetFrame;
+    stagingPreviewFrame = previousActive;
+    activePreviewPath = targetPath;
+
+    targetFrame.classList.add('is-active');
+    targetFrame.classList.remove('is-staging');
+    targetFrame.removeAttribute('aria-hidden');
+    targetFrame.removeAttribute('tabindex');
+    targetFrame.removeAttribute('inert');
+
+    previousActive.classList.add('is-staging');
+    previousActive.classList.remove('is-active');
+    previousActive.setAttribute('aria-hidden', 'true');
+    previousActive.setAttribute('tabindex', '-1');
+    previousActive.setAttribute('inert', '');
+
+    window.requestAnimationFrame(() => {
+      if (reqId === previewRequestId && stagingPreviewFrame === previousActive) {
+        previousActive.src = 'about:blank';
+      }
+    });
+  } finally {
+    if (reqId === previewRequestId) {
+      clearOverlay();
+    }
+  }
 }
 
 async function openPost(slug: string, options: { waitForPreview?: boolean } = {}) {
-  const requestId = ++openRequestId;
+  const openReq = ++openRequestId;
 
-  while (inFlightSave) {
-    await inFlightSave;
-    if (requestId !== openRequestId) return;
+  if (autosaveTimer !== null) {
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+  }
+
+  if (activeSavePromise) {
+    const saved = await activeSavePromise;
+    if (openReq !== openRequestId) return;
+    if (!saved && isDirty) return;
   }
 
   if (isDirty && activeSlug) {
     const saved = await saveCurrentPost();
-    if (!saved || requestId !== openRequestId) return;
+    if (openReq !== openRequestId) return;
+    if (!saved) return;
   }
 
+  cancelPendingPreviewSync();
+  postSessionId += 1;
   setSaveStatus('saving', 'Loading…');
   const res = await fetch(`/__editor/api/posts/${encodeURIComponent(slug)}`, { cache: 'no-store' });
-  if (requestId !== openRequestId) return;
+  if (openReq !== openRequestId) return;
   if (!res.ok) {
     setSaveStatus('error', 'Load failed');
     return;
   }
 
   const doc = (await res.json()) as PostDocument;
-  if (requestId !== openRequestId) return;
+  if (openReq !== openRequestId) return;
 
   activeSlug = doc.slug;
   activeExt = doc.ext === '.mdx' ? '.mdx' : '.md';
   activeUrlSlug = doc.urlSlug;
   activeFrontmatter = { ...doc.frontmatter };
   activeBody = doc.body;
+  editRevision = 0;
   isDirty = false;
 
   updateUrlSlug(activeSlug);
   syncMetadataInputs();
-  renderSidebar();
+  renderPostList();
 
   const isMdx = activeExt === '.mdx';
   modeWysiwygBtn.disabled = isMdx;
@@ -473,7 +678,7 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
 
   if (editorMode === 'raw') {
     await destroyMilkdown();
-    if (requestId !== openRequestId) return;
+    if (openReq !== openRequestId) return;
     milkdownRoot.hidden = true;
     rawEditor.hidden = false;
     rawEditor.value = activeBody;
@@ -481,88 +686,136 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
     rawEditor.hidden = true;
     milkdownRoot.hidden = false;
     await mountMilkdown(activeBody);
-    if (requestId !== openRequestId) return;
+    if (openReq !== openRequestId) return;
   }
 
   setSaveStatus('saved', 'Saved');
-  void refreshPreview(activeUrlSlug, options.waitForPreview ?? false);
+  cancelPendingPreviewSync();
+  void refreshPreview(activeUrlSlug, {
+    waitForNewRoute: options.waitForPreview ?? false,
+    delayMs: 0,
+  });
 }
 
-async function saveCurrentPost(): Promise<boolean> {
-  while (inFlightSave) {
-    await inFlightSave;
-  }
-
-  const savingSlug = activeSlug;
-  if (!savingSlug) return false;
+async function runSave(): Promise<boolean> {
+  if (!activeSlug) return false;
   if (autosaveTimer !== null) {
     window.clearTimeout(autosaveTimer);
     autosaveTimer = null;
   }
 
-  const desiredSlug = metaSlugInput.value.trim() || savingSlug;
-  const renamed = desiredSlug !== savingSlug;
+  const sessionAtStart = postSessionId;
+  const savingRevision = editRevision;
+  const desiredSlug = metaSlugInput.value.trim() || activeSlug;
+  const renamed = desiredSlug !== activeSlug;
   const body = getCurrentBody();
   activeBody = body;
 
-  const savePromise = (async (): Promise<boolean> => {
-    isSaving = true;
-    setSaveStatus('saving', 'Saving…');
+  isSaving = true;
+  setSaveStatus('saving', 'Saving…');
 
-    try {
-      const res = await fetch(`/__editor/api/posts/${encodeURIComponent(savingSlug)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          newSlug: renamed ? desiredSlug : undefined,
-          frontmatter: activeFrontmatter,
-          body,
-        }),
-      });
+  try {
+    const res = await fetch(`/__editor/api/posts/${encodeURIComponent(activeSlug)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        newSlug: renamed ? desiredSlug : undefined,
+        frontmatter: activeFrontmatter,
+        body,
+      }),
+    });
 
-      const data = (await res.json()) as {
-        ok?: boolean;
-        slug?: string;
-        ext?: PostExt;
-        urlSlug?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.ok) {
-        if (activeSlug === savingSlug) {
-          setSaveStatus('error', data.error || 'Save failed');
-        }
-        return false;
-      }
-
-      if (activeSlug !== savingSlug) {
-        return true;
-      }
-
-      activeSlug = data.slug ?? desiredSlug;
-      if (data.ext === '.md' || data.ext === '.mdx') {
-        activeExt = data.ext;
-      }
-      activeUrlSlug = data.urlSlug ?? activeSlug;
-      isDirty = false;
-      updateUrlSlug(activeSlug);
-      syncMetadataInputs();
-      await fetchPostList();
-      setSaveStatus('saved', 'Saved');
-      void refreshPreview(activeUrlSlug, renamed);
-      return true;
-    } catch (err) {
-      if (activeSlug === savingSlug) {
-        setSaveStatus('error', err instanceof Error ? err.message : 'Save failed');
-      }
+    const data = (await res.json()) as {
+      ok?: boolean;
+      slug?: string;
+      ext?: PostExt;
+      urlSlug?: string;
+      error?: string;
+    };
+    if (sessionAtStart !== postSessionId) {
       return false;
-    } finally {
-      isSaving = false;
-      inFlightSave = null;
     }
+    if (!res.ok || !data.ok) {
+      setSaveStatus('error', data.error || 'Save failed');
+      return false;
+    }
+
+    activeSlug = data.slug ?? desiredSlug;
+    if (data.ext === '.md' || data.ext === '.mdx') {
+      activeExt = data.ext;
+    }
+    activeUrlSlug = data.urlSlug ?? activeSlug;
+    updateUrlSlug(activeSlug);
+    syncMetadataInputs();
+    if (editRevision === savingRevision) {
+      isDirty = false;
+      setSaveStatus('saved', 'Saved');
+    } else {
+      isDirty = true;
+      setSaveStatus('dirty', 'Unsaved');
+    }
+    if (renamed) {
+      cancelPendingPreviewSync();
+      void refreshPreview(activeUrlSlug, { waitForNewRoute: true, delayMs: 0 });
+    } else {
+      if (saveFallbackRefreshTimer !== null) {
+        window.clearTimeout(saveFallbackRefreshTimer);
+      }
+      const slugToRefresh = activeUrlSlug;
+      saveFallbackRefreshTimer = window.setTimeout(() => {
+        saveFallbackRefreshTimer = null;
+        if (sessionAtStart === postSessionId && activeUrlSlug === slugToRefresh) {
+          void refreshPreview(slugToRefresh, { delayMs: 0 });
+        }
+      }, 700);
+    }
+    try {
+      await fetchPostList();
+    } catch {
+      // Save succeeded on disk; keep post-list refresh failure non-fatal
+    }
+    return true;
+  } catch (err) {
+    if (sessionAtStart === postSessionId) {
+      setSaveStatus('error', err instanceof Error ? err.message : 'Save failed');
+    }
+    return false;
+  } finally {
+    isSaving = false;
+  }
+}
+
+function saveCurrentPost(): Promise<boolean> {
+  if (!activeSlug) return Promise.resolve(false);
+  if (isSaving) {
+    saveQueued = true;
+    return activeSavePromise ?? Promise.resolve(false);
+  }
+
+  const loop = (async () => {
+    let ok = true;
+    do {
+      saveQueued = false;
+      ok = await runSave();
+      if (!ok) {
+        saveQueued = false;
+        break;
+      }
+    } while (saveQueued && activeSlug);
+
+    if (ok && isDirty && autosaveCheckbox.checked && activeSlug) {
+      scheduleAutosave();
+    }
+    return ok;
   })();
 
-  inFlightSave = savePromise;
-  return savePromise;
+  activeSavePromise = loop;
+  void loop.finally(() => {
+    if (activeSavePromise === loop) {
+      activeSavePromise = null;
+    }
+  });
+  return loop;
 }
 
 async function setEditorMode(nextMode: EditorMode) {
@@ -593,15 +846,25 @@ function setLayoutMode(nextLayout: LayoutMode) {
   layoutSplitBtn.dataset.active = String(nextLayout === 'split');
   layoutPreviewBtn.dataset.active = String(nextLayout === 'preview');
   if (nextLayout === 'split') {
-    editorPane.style.flex = '1 1 50%';
-    previewPane.style.flex = '1 1 50%';
+    editorPane.style.flex = '';
+    previewPane.style.flex = '';
   }
 }
 
 // ── Event wiring ──
 
-toggleSidebarBtn.addEventListener('click', () => {
-  studioEl.dataset.sidebar = studioEl.dataset.sidebar === 'open' ? 'closed' : 'open';
+postSwitcherBtn.addEventListener('click', () => {
+  setPostSwitcherOpen(!postSwitcherOpen);
+});
+
+postSwitcherBackdrop.addEventListener('click', () => {
+  setPostSwitcherOpen(false);
+});
+
+window.addEventListener('resize', () => {
+  if (postSwitcherOpen) {
+    positionPostSwitcher();
+  }
 });
 
 toggleMetaBtn.addEventListener('click', () => {
@@ -615,7 +878,7 @@ statusDraftBtn.addEventListener('click', () => {
   if (!activeSlug || activeFrontmatter.draft) return;
   activeFrontmatter.draft = true;
   syncStatusButtons();
-  isDirty = true;
+  markDirty();
   void saveCurrentPost();
 });
 
@@ -623,7 +886,7 @@ statusPublishedBtn.addEventListener('click', () => {
   if (!activeSlug || !activeFrontmatter.draft) return;
   activeFrontmatter.draft = false;
   syncStatusButtons();
-  isDirty = true;
+  markDirty();
   void saveCurrentPost();
 });
 
@@ -631,7 +894,7 @@ statusUnlistedBtn.addEventListener('click', () => {
   if (!activeSlug) return;
   activeFrontmatter.unlisted = !activeFrontmatter.unlisted;
   syncStatusButtons();
-  isDirty = true;
+  markDirty();
   void saveCurrentPost();
 });
 
@@ -644,7 +907,8 @@ layoutPreviewBtn.addEventListener('click', () => setLayoutMode('preview'));
 
 saveBtn.addEventListener('click', () => void saveCurrentPost());
 refreshPreviewBtn.addEventListener('click', () => {
-  if (activeUrlSlug) void refreshPreview(activeUrlSlug, false);
+  cancelPendingPreviewSync();
+  if (activeUrlSlug) void refreshPreview(activeUrlSlug, { delayMs: 0 });
 });
 
 for (const btn of filterButtons) {
@@ -653,7 +917,7 @@ for (const btn of filterButtons) {
     for (const b of filterButtons) {
       b.dataset.active = String(b === btn);
     }
-    renderSidebar();
+    renderPostList();
   });
 }
 
@@ -694,14 +958,28 @@ rawEditor.addEventListener('input', () => {
 });
 
 deletePostBtn.addEventListener('click', async () => {
-  if (!activeSlug) return;
+  const slugToDelete = activeSlug;
+  if (!slugToDelete) return;
   const label = activeFrontmatter.draft ? 'draft' : 'published post';
   const confirmed = window.confirm(
-    `Delete ${label} "${activeFrontmatter.title || activeSlug}" (${activeSlug}${activeExt})? This removes the local file.`,
+    `Delete ${label} "${activeFrontmatter.title || slugToDelete}" (${slugToDelete}${activeExt})? This removes the local file.`,
   );
-  if (!confirmed) return;
+  if (!confirmed || activeSlug !== slugToDelete) return;
 
-  const res = await fetch(`/__editor/api/posts/${encodeURIComponent(activeSlug)}`, {
+  if (autosaveTimer !== null) {
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+  }
+  cancelPendingPreviewSync();
+  saveQueued = false;
+  postSessionId += 1;
+  openRequestId += 1;
+
+  if (activeSavePromise) {
+    await activeSavePromise;
+  }
+
+  const res = await fetch(`/__editor/api/posts/${encodeURIComponent(slugToDelete)}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
@@ -724,12 +1002,13 @@ deletePostBtn.addEventListener('click', async () => {
     await destroyMilkdown();
     updateUrlSlug(null);
     syncMetadataInputs();
-    renderSidebar();
+    renderPostList();
   }
 });
 
 // New draft modal
 newPostBtn.addEventListener('click', () => {
+  setPostSwitcherOpen(false);
   newPostTitleInput.value = '';
   newPostSlugInput.value = '';
   newPostDescriptionInput.value = '';
@@ -796,30 +1075,66 @@ newPostForm.addEventListener('submit', async (event) => {
 
 // Resizable split divider
 let draggingSplit = false;
-splitDivider.addEventListener('pointerdown', (e) => {
-  draggingSplit = true;
-  splitDivider.classList.add('dragging');
-  previewIframe.style.pointerEvents = 'none';
-  splitDivider.setPointerCapture(e.pointerId);
-});
-
-splitDivider.addEventListener('pointermove', (e) => {
-  if (!draggingSplit) return;
-  const rect = workspaceEl.getBoundingClientRect();
-  const pct = Math.min(80, Math.max(20, ((e.clientX - rect.left) / rect.width) * 100));
-  editorPane.style.flex = `0 0 ${pct}%`;
-  previewPane.style.flex = `1 1 ${100 - pct}%`;
-});
+let activeSplitPointerId: number | null = null;
 
 const stopSplitDrag = () => {
   if (!draggingSplit) return;
   draggingSplit = false;
   splitDivider.classList.remove('dragging');
-  previewIframe.style.pointerEvents = '';
+  workspaceEl.classList.remove('resizing');
+  if (activeSplitPointerId !== null) {
+    try {
+      if (splitDivider.hasPointerCapture(activeSplitPointerId)) {
+        splitDivider.releasePointerCapture(activeSplitPointerId);
+      }
+    } catch {
+      // Ignore if pointer capture was already released
+    }
+    activeSplitPointerId = null;
+  }
 };
 
-splitDivider.addEventListener('pointerup', stopSplitDrag);
-splitDivider.addEventListener('pointercancel', stopSplitDrag);
+splitDivider.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  draggingSplit = true;
+  activeSplitPointerId = e.pointerId;
+  splitDivider.classList.add('dragging');
+  workspaceEl.classList.add('resizing');
+  try {
+    splitDivider.setPointerCapture(e.pointerId);
+  } catch {
+    // Fallback to window listeners below
+  }
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!draggingSplit) return;
+  if (activeSplitPointerId !== null && e.pointerId !== activeSplitPointerId) return;
+  if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+    stopSplitDrag();
+    return;
+  }
+  const rect = workspaceEl.getBoundingClientRect();
+  const dividerWidth = splitDivider.getBoundingClientRect().width || 5;
+  const available = rect.width - dividerWidth;
+  if (available <= 0) return;
+  const minPx = Math.min(280, available * 0.2);
+  const editorWidthPx = Math.min(available - minPx, Math.max(minPx, e.clientX - rect.left));
+  const pct = (editorWidthPx / available) * 100;
+  editorPane.style.flex = `0 0 ${pct}%`;
+  previewPane.style.flex = '1 1 0';
+});
+
+splitDivider.addEventListener('lostpointercapture', stopSplitDrag);
+window.addEventListener('pointerup', stopSplitDrag);
+window.addEventListener('pointercancel', stopSplitDrag);
+window.addEventListener('blur', stopSplitDrag);
+
+splitDivider.addEventListener('dblclick', () => {
+  editorPane.style.flex = '';
+  previewPane.style.flex = '';
+});
 
 // Keyboard shortcuts
 window.addEventListener('keydown', (e) => {
@@ -828,7 +1143,11 @@ window.addEventListener('keydown', (e) => {
     void saveCurrentPost();
   } else if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
     e.preventDefault();
-    studioEl.dataset.sidebar = studioEl.dataset.sidebar === 'open' ? 'closed' : 'open';
+    setPostSwitcherOpen(!postSwitcherOpen);
+  } else if (e.key === 'Escape' && postSwitcherOpen) {
+    e.preventDefault();
+    setPostSwitcherOpen(false);
+    postSwitcherBtn.focus();
   }
 });
 
