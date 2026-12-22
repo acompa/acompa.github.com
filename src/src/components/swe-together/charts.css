@@ -81,17 +81,17 @@
 
 .swt-tick {
   fill: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .swt-axis-title {
   fill: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .swt-count {
   fill: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -116,7 +116,7 @@
 
 .swt-passtick {
   fill: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -348,7 +348,7 @@
 
 .swt-annot {
   fill: var(--text);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .swt-bracket {
@@ -363,13 +363,13 @@
 }
 
 .swt-count.swt-count-pct {
-  font-size: 10px;
+  font-size: 11px;
 }
 
 /* Reference scatter with its confusion matrix beside it; stacked on narrow screens. */
 .swt-refs-grid {
   display: grid;
-  grid-template-columns: minmax(0, 63fr) minmax(0, 37fr);
+  grid-template-columns: minmax(0, 60fr) minmax(0, 40fr);
   gap: 1.25rem;
   align-items: start;
 }
@@ -380,13 +380,26 @@
   }
 
   .swt-matrix-wrap {
-    padding-top: 0;
+    padding-top: 0 !important;
+  }
+
+  .swt-matrix .swt-cell {
+    height: auto;
+    padding: 0.6rem 0.2rem;
   }
 }
 
 .swt-matrix-wrap {
   position: relative;
-  padding-top: 34px;
+}
+
+.swt-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .swt-matrix {
@@ -431,6 +444,7 @@
 }
 
 .swt-matrix .swt-cell {
+  height: var(--swt-cell-h, auto);
   background: color-mix(in srgb, var(--accent) var(--swt-cell), var(--bg));
   color: var(--text);
   text-align: center;
@@ -453,7 +467,7 @@
 
 .swt-cell-n {
   display: block;
-  font-size: 1.5rem;
+  font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.15;
 }
@@ -477,4 +491,10 @@
 .swt-dimmed .swt-pt.swt-hl {
   stroke: var(--text);
   stroke-width: 2;
+}
+
+/* Tables inside footnotes scroll sideways rather than wrapping each score. */
+.footnotes .swt-scroll th,
+.footnotes .swt-scroll td {
+  white-space: nowrap;
 }

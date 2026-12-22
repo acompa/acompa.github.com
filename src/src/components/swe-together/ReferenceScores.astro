@@ -60,7 +60,7 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
     ></div>
     <div class="swt-matrix-wrap" data-swt-matrix={JSON.stringify(Object.fromEntries(matrix.flatMap((r) => r.cells).map((c) => [c.key, { name: c.name, tasks: c.tasks }])))}>
       <table class="swt-matrix">
-        <caption>The same {plotted.length} reference answers</caption>
+        <caption class="swt-sr-only">The same {plotted.length} reference answers, by whether they pass every test and the judge</caption>
         <thead>
           <tr>
             <td></td>
@@ -174,17 +174,34 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
     return out;
   }
 
+  /** Side by side, line the matrix cells up with the scatter's frame: same top and bottom edge. */
+  function syncMatrix(host: HTMLElement, frameTop: number, frameH: number) {
+    const wrap = host.closest('figure')?.querySelector<HTMLElement>('.swt-matrix-wrap');
+    const table = wrap?.querySelector<HTMLElement>('table');
+    if (!wrap || !table) return;
+    wrap.style.paddingTop = '';
+    table.style.removeProperty('--swt-cell-h');
+    const stacked = wrap.getBoundingClientRect().top >= host.getBoundingClientRect().bottom - 1;
+    if (stacked) return;
+    const spacing = parseFloat(getComputedStyle(table).borderSpacing.split(' ').pop() ?? '0') || 0;
+    table.style.setProperty('--swt-cell-h', `${(frameH - spacing) / 2}px`);
+    const firstCell = table.querySelector<HTMLElement>('.swt-cell');
+    if (!firstCell) return;
+    const offset = firstCell.getBoundingClientRect().top - wrap.getBoundingClientRect().top;
+    wrap.style.paddingTop = `${Math.max(0, frameTop - offset)}px`;
+  }
+
   function render(host: HTMLElement, payload: Payload, state: { focus: number; dispose?: () => void }) {
     state.dispose?.();
     host.querySelector('svg')?.remove();
     host.querySelector('.swt-tooltip')?.remove();
 
     const width = host.clientWidth;
-    R = width < 480 ? 4 : 5;
+    R = 4;
     MIN_DIST = 2 * R + 1.5;
     const m = { top: 34, right: 1, bottom: 44, left: 50 };
     const innerW = width - m.left - m.right;
-    const innerH = Math.min(innerW, 520);
+    const innerH = width < 480 ? Math.min(innerW, 300) : 220;
     // The headroom above the frame takes spread points from the crowded top-right corner.
     const padX = Math.max(16, Math.round(innerW * 0.05));
     const padY = Math.max(16, Math.round(innerH * 0.06));
@@ -231,6 +248,8 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
       c.setAttribute('aria-label', `${p.task}: test ${fmt(p.test)}, judge ${fmt(p.a)} and ${fmt(p.b)}, mean ${fmtMean(p.mean)}`);
       return c;
     });
+
+    syncMatrix(host, fy0, innerH);
 
     const tooltip = createTooltip(host);
     const wired = wireMarks(
