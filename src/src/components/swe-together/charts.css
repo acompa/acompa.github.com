@@ -239,6 +239,26 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg);
+  scrollbar-width: thin;
+  scrollbar-color: var(--code-scrollbar) transparent;
+}
+
+.swt-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.swt-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.swt-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--code-scrollbar);
+  border-radius: 999px;
+}
+
+.swt-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--code-scrollbar-hover);
 }
 
 .swt-scroll:focus-visible {
@@ -250,8 +270,15 @@
   margin-top: 0.5rem;
 }
 
+.prose .swt-scroll .code-block {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
 .prose .swt-scroll pre {
   margin: 0;
+  border: 0;
   border-radius: 0;
   overflow: visible;
   min-width: max-content;
@@ -312,18 +339,29 @@
   white-space: nowrap;
 }
 
-/* Astro tags highlighted code `astro-code`, which the site's `.shiki` dark-mode rule does not match. */
-@media (prefers-color-scheme: dark) {
-  .swt-scroll .astro-code,
-  .swt-scroll .astro-code span {
-    color: var(--shiki-dark) !important;
-    background-color: var(--shiki-dark-bg) !important;
-  }
-}
-
 /* Wide display equations scroll inside their own box on narrow screens. */
 .prose .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
   padding-bottom: 0.25rem;
+}
+
+.swt-annot {
+  fill: var(--text);
+  font-size: 11px;
+}
+
+.swt-bracket {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+
+.swt-count-pct {
+  font-weight: 400;
+  fill: var(--text-muted);
+}
+
+.swt-count.swt-count-pct {
+  font-size: 10px;
 }

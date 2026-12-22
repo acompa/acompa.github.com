@@ -31,24 +31,26 @@ const creditLabel: Record<string, string> = {
   D: 'Regression checks plus default credit',
 };
 const zeroCount = bins[0].entries.length;
+const share = (count: number) => `${Math.round((count / ran.length) * 100)}%`;
+const regressionOnly = above.filter((t) => t.credit === 'R').length;
 ---
 <figure class="swt-figure swt-floors">
   <ul class="swt-legend" aria-hidden="true">
-    <li><span class="swt-swatch swt-swatch-zero"></span>Exactly 0</li>
-    <li><span class="swt-swatch swt-swatch-outline"></span>Credit from regression checks only</li>
-    <li><span class="swt-swatch swt-swatch-strong"></span>At least some credit from checks that should have required the fix, or default credit</li>
+    <li><span class="swt-swatch swt-swatch-zero"></span>Exactly 0: {zeroCount} ({share(zeroCount)})</li>
+    <li><span class="swt-swatch swt-swatch-outline"></span>Credit from regression checks only: {regressionOnly} ({share(regressionOnly)})</li>
+    <li><span class="swt-swatch swt-swatch-strong"></span>At least some credit from checks that should have required the fix, or default credit: {above.length - regressionOnly} ({share(above.length - regressionOnly)})</li>
   </ul>
   <div
     class="swt-plot"
     data-swt-floors={JSON.stringify(bins)}
     role="group"
-    aria-label={`Histogram of do-nothing test scores for ${ran.length} tasks. ${zeroCount} score exactly 0 and ${above.length} score above 0. Use arrow keys to move between bars.`}
+    aria-label={`Histogram of do-nothing test scores for ${ran.length} tasks. ${zeroCount} (${share(zeroCount)}) score exactly 0 and ${above.length} (${share(above.length)}) score above 0. Use arrow keys to move between bars.`}
   ></div>
   <figcaption class="swt-caption">
-    Test scores for an empty answer, on the {ran.length} tasks I could run. The bar at 0 is cut short; hover over a bar to see its tasks.
+    Test scores for an empty answer, as a share of the {ran.length} tasks I could run. The bar at 0 is cut short; hover over a bar to see its tasks.
   </figcaption>
   <details class="swt-details">
-    <summary>Data: the {above.length} tasks that score above 0 with no changes</summary>
+    <summary>Data: the {above.length} tasks ({share(above.length)}) that score above 0 with no changes</summary>
     <div class="swt-scroll" tabindex="0" role="region" aria-label="Do-nothing scores above 0">
       <table>
         <thead>
@@ -64,7 +66,7 @@ const zeroCount = bins[0].entries.length;
           ))}
         </tbody>
       </table>
-      <p>{zeroCount} tasks score exactly 0: {bins[0].entries.map((e) => e.task).join(', ')}.</p>
+      <p>The other {zeroCount} tasks ({share(zeroCount)}) score exactly 0.</p>
     </div>
   </details>
 </figure>
@@ -84,7 +86,7 @@ const zeroCount = bins[0].entries.length;
 
     const width = host.clientWidth;
     const narrow = width < 520;
-    const m = { top: 22, right: 4, bottom: 46, left: 36 };
+    const m = { top: 46, right: 4, bottom: 46, left: 36 };
     const plotH = narrow ? 190 : 230;
     const height = m.top + plotH + m.bottom;
     const innerW = width - m.left - m.right;
@@ -93,19 +95,26 @@ const zeroCount = bins[0].entries.length;
     const barW = Math.max(6, band * 0.74);
     const bandX = (i: number) => m.left + i * band + (i > 0 ? gap : 0);
 
-    const rest = bins.slice(1).map((b) => b.entries.length);
+    // Bars are drawn as a share of all tasks that ran, in percent.
+    const nTasks = bins.reduce((sum, b) => sum + b.entries.length, 0);
+    const pct = (count: number) => (count / nTasks) * 100;
+    const rest = bins.slice(1).map((b) => pct(b.entries.length));
     const yMax = Math.max(4, Math.ceil((Math.max(...rest) * 1.2) / 2) * 2);
-    const y = (v: number) => m.top + plotH - (Math.min(v, yMax) / yMax) * plotH;
+    const y = (count: number) => m.top + plotH - (Math.min(pct(count), yMax) / yMax) * plotH;
+    const yPct = (v: number) => m.top + plotH - (v / yMax) * plotH;
 
     const svg = svgEl('svg', { width, height, viewBox: `0 0 ${width} ${height}` });
     host.prepend(svg);
 
     const step = yMax <= 8 ? 2 : yMax <= 16 ? 4 : 5;
     for (let v = 0; v <= yMax; v += step) {
-      svgEl('line', { class: v === 0 ? 'swt-baseline' : 'swt-grid', x1: m.left, x2: width - m.right, y1: y(v), y2: y(v) }, svg);
-      const t = svgEl('text', { class: 'swt-tick', x: m.left - 6, y: y(v) + 4, 'text-anchor': 'end' }, svg);
-      t.textContent = String(v);
+      svgEl('line', { class: v === 0 ? 'swt-baseline' : 'swt-grid', x1: m.left, x2: width - m.right, y1: yPct(v), y2: yPct(v) }, svg);
+      const t = svgEl('text', { class: 'swt-tick', x: m.left - 6, y: yPct(v) + 4, 'text-anchor': 'end' }, svg);
+      t.textContent = `${v}%`;
     }
+
+    const pctLabel = (count: number) => `${Math.round(pct(count))}%`;
+    const stackLabels = band < 52;
 
     const marks: SVGGElement[] = [];
     bins.forEach((bin, i) => {
@@ -117,13 +126,13 @@ const zeroCount = bins[0].entries.length;
       const total = bin.entries.length;
       const summary =
         i === 0
-          ? `${total} tasks score exactly 0`
-          : `${bin.label}: ${total} task${total === 1 ? '' : 's'}, ${reg} regression only, ${other} other`;
+          ? `${total} tasks (${pctLabel(total)}) score exactly 0`
+          : `${bin.label}: ${total} task${total === 1 ? '' : 's'} (${pctLabel(total)}), ${reg} regression only, ${other} other`;
       g.setAttribute('aria-label', summary);
       svgEl('rect', { class: 'swt-hit', x: bandX(i), y: m.top, width: band, height: plotH }, g);
 
       if (i === 0) {
-        svgEl('rect', { x, y: y(yMax), width: barW, height: y(0) - y(yMax), class: 'swt-bar-zero' }, g);
+        svgEl('rect', { x, y: yPct(yMax), width: barW, height: y(0) - yPct(yMax), class: 'swt-bar-zero' }, g);
         const by = m.top + plotH * 0.3;
         svgEl('path', { class: 'swt-break', d: `M${x - 2} ${by + 4} L${x + barW / 2} ${by - 2} L${x + barW + 2} ${by + 4}` }, g);
         svgEl('path', { class: 'swt-break', d: `M${x - 2} ${by + 10} L${x + barW / 2} ${by + 4} L${x + barW + 2} ${by + 10}` }, g);
@@ -133,11 +142,29 @@ const zeroCount = bins[0].entries.length;
       }
       svgEl('rect', { class: 'swt-focus', x: x - 2, y: (total ? y(total) : y(0)) - 2, width: barW + 4, height: (total ? y(0) - y(total) : 0) + 4, fill: 'none', rx: 2 }, g);
       if (total) {
-        const label = svgEl('text', { class: 'swt-count', x: cx, y: y(total) - 6, 'text-anchor': 'middle' }, g);
-        label.textContent = String(total);
+        if (stackLabels) {
+          const label = svgEl('text', { class: 'swt-count', x: cx, y: y(total) - 17, 'text-anchor': 'middle' }, g);
+          label.textContent = String(total);
+          const sub = svgEl('text', { class: 'swt-count swt-count-pct', x: cx, y: y(total) - 6, 'text-anchor': 'middle' }, g);
+          sub.textContent = pctLabel(total);
+        } else {
+          const label = svgEl('text', { class: 'swt-count', x: cx, y: y(total) - 6, 'text-anchor': 'middle' }, g);
+          label.textContent = `${total} (${pctLabel(total)})`;
+        }
       }
       marks.push(g);
     });
+
+    // Headline share: tasks scoring above 0, bracketed over bins 1..10.
+    const aboveCount = bins.slice(1).reduce((sum, b) => sum + b.entries.length, 0);
+    const bx1 = bandX(1) + 2;
+    const bx2 = bandX(bins.length - 1) + band - 2;
+    const byTop = 20;
+    svgEl('path', { class: 'swt-bracket', d: `M${bx1} ${byTop + 6} V${byTop} H${bx2} V${byTop + 6}` }, svg);
+    const head = svgEl('text', { class: 'swt-annot', x: (bx1 + bx2) / 2, y: byTop - 5, 'text-anchor': 'middle' }, svg);
+    head.textContent = narrow
+      ? `Above 0: ${aboveCount} (${pctLabel(aboveCount)})`
+      : `Above 0: ${aboveCount} of ${nTasks} tasks (${pctLabel(aboveCount)})`;
 
     // x-axis labels: the zero column, then bin edges.
     const zeroLabel = svgEl('text', { class: 'swt-tick', x: bandX(0) + band / 2, y: m.top + plotH + 16, 'text-anchor': 'middle' }, svg);
@@ -151,8 +178,8 @@ const zeroCount = bins[0].entries.length;
     }
     const xTitle = svgEl('text', { class: 'swt-axis-title', x: bandX(1) + (10 * band) / 2, y: height - 6, 'text-anchor': 'middle' }, svg);
     xTitle.textContent = 'Test score with no changes';
-    const yTitle = svgEl('text', { class: 'swt-axis-title', x: 0, y: m.top - 10, 'text-anchor': 'start' }, svg);
-    yTitle.textContent = 'tasks';
+    const yTitle = svgEl('text', { class: 'swt-axis-title', x: 0, y: byTop - 5, 'text-anchor': 'start' }, svg);
+    yTitle.textContent = `% of ${nTasks} tasks`;
 
     const tooltip = createTooltip(host);
     const wired = wireMarks(
@@ -168,9 +195,9 @@ const zeroCount = bins[0].entries.length;
           const shown = bin.entries.slice(0, ZERO_LIST_LIMIT).map((e) => e.task);
           return {
             content: {
-              title: `Exactly 0: ${total} tasks`,
+              title: `Exactly 0: ${total} tasks (${pctLabel(total)})`,
               lines: shown,
-              note: `and ${total - shown.length} more; all are listed in the data table below`,
+              note: `and ${total - shown.length} more`,
             },
             x: cx,
             y: m.top + plotH * 0.3,
@@ -178,7 +205,7 @@ const zeroCount = bins[0].entries.length;
         }
         const lines = bin.entries.map((e) => `${e.task}  ${fmt(e.score)}${e.kind === 'regression' ? '  (regression only)' : ''}`);
         return {
-          content: { title: `${bin.label}: ${total} task${total === 1 ? '' : 's'}`, lines: lines.length ? lines : ['No tasks'] },
+          content: { title: `${bin.label}: ${total} task${total === 1 ? '' : 's'} (${pctLabel(total)})`, lines: lines.length ? lines : ['No tasks'] },
           x: cx,
           y: top,
         };
