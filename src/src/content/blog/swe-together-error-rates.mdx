@@ -82,7 +82,7 @@ Below, you can see the distribution of reference answer scores plotted as a func
 
 ## Example: verifying `agent-swarm-task-4a881b`
 
-Here, I review `agent-swarm-task-4a881b` ([leaderboard link](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b)) as an example of a task with uninformative correctness checks. Interestingly, the task also suffers from design issues, and no model on the leaderboard has solved it.
+Here, I review `agent-swarm-task-4a881b` ([leaderboard link](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b)) as an example of a task with uninformative correctness checks.
 
 The task asks for one-time schedules:
 
@@ -123,7 +123,7 @@ An empty answer here achieves 1.0 _by default_. Specifically, the task's verifie
 
 [^f2p-tests]: At base commit [`cc8c7f5`](https://github.com/desplega-ai/agent-swarm/tree/cc8c7f59bb517e0e88262a059d9023f3913f37a3) of desplega-ai/agent-swarm. `src/scheduler/scheduler.test.ts`: [cron expression](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L24), [interval](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L56), [timezone](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L84). `src/tests/scheduled-tasks.test.ts`: [create with cron](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L57), [create with interval](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L82), [list with filters](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L175), [manual run creates a task](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L213), [manual run updates `lastRunAt` but not `nextRunAt`](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L258).
 
-It's worth noting that - despite this fail-to-pass situation - this task has not been solved by any of the 23 models evaluated [on the public leaderboard](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b). Out of curiosity, I ran this task locally using Sonnet 5.5 with high effort, and noticed the following:
+Interestingly, the task also suffers from design issues: despite this fail-to-pass situation, it has not been solved by any of the 23 models evaluated [on the public leaderboard](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b). Out of curiosity, I ran this task locally using Sonnet 5.5 with high effort, and noticed the following:
 
 <Scroll label="Trajectory excerpt" maxHeight="22rem" wrap>
 
@@ -145,7 +145,7 @@ It's worth noting that - despite this fail-to-pass situation - this task has not
 
 <p class="swt-caption">An excerpt from my local Sonnet 5.5 run, which the judge scored 0.28.[^local-runs]</p>
 
-The absence of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's environment leads the agent to implement one-time scheduling without those details. However, the judge rubric includes four goals which depend on details only found in the plan:
+The omission of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's environment leads the agent to implement one-time scheduling without clear requirements. However, the judge rubric includes four goals which depend on details only found in the plan:
 
 <p class="swt-caption">From the original plan in the agent-swarm repository.[^plan]</p>
 
