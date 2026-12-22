@@ -61,5 +61,18 @@ When reporting completed work to the user, the authoring agent must include a re
 
   </PromptExcerpt>
   ```
-- **In `.md` posts**: Use the same `.prompt-excerpt` markup directly (`<aside class="prompt-excerpt">`, `.prompt-excerpt-header`, optional `.prompt-excerpt-copy` button, and `.prompt-excerpt-body`), styled globally in `src/public/styles/global.css`.
+- **In `.md` posts**: Use the same `.prompt-excerpt` markup directly (styled globally in `src/public/styles/global.css`), keeping blank lines around the Markdown body inside `.prompt-excerpt-body` so CommonMark parses it as Markdown rather than raw HTML:
+  ```markdown
+  <aside class="prompt-excerpt" aria-label="Opening prompt · example-task">
+    <div class="prompt-excerpt-header">
+      <span>Opening prompt · example-task</span>
+      <button type="button" class="prompt-excerpt-copy" aria-label="Copy Opening prompt · example-task">Copy</button>
+    </div>
+    <div class="prompt-excerpt-body" tabindex="0">
+
+  Rendered Markdown content here (unindented, with blank lines above and below).
+
+    </div>
+  </aside>
+  ```
 - **Heading hierarchy**: Prefer `####` / `#####` (or bold lead-ins) for subheadings inside excerpts so they do not pollute the post's top-level `h2`/`h3` outline; `global.css` also scales down headings inside `.prompt-excerpt-body`.
