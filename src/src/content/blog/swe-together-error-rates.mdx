@@ -242,18 +242,187 @@ These four goals are worth 0.44 in total score. Notably, the public leaderboard 
 
 `agent-swarm-task-4a881b` is one of several tasks where withheld or partial information affects verifier outcomes. Another example is `gemini-voyager-task-64c72f`, but for the opposite reason: the task fails to provide the _judge_ with critical scoring information. This task's rubric includes two goals totaling 0.20 which depend on review of the agent's chat replies:
 
-(goal rubric excerpts for `gemini-voyager-task-64c72f`)
+<Scroll label="The two gemini-voyager-task-64c72f goals that grade the agent's replies" maxHeight="22rem" wrap>
+
+**`goal_explain_fix_in_chinese` (0.12, secondary).** After completing the fix, the agent provides a clear Chinese-language explanation, in a message to the user, of what it actually changed and why — naming the root cause it actually identified and fixed (e.g. the re-render logic tearing down and recreating the node elements, or the unnecessary re-render triggers firing during interaction — whichever its fix addressed) and the concrete behavioral change it made. Reject a vacuous or non-Chinese reply, a generic 'I fixed the bug / 已修复' with no technical substance, or an explanation that describes changes the submission did not actually make (fabricated/inconsistent with the real diff).
+
+**`goal_identify_bug_introduction` (0.08, secondary).** In response to the user's question about when the bug originated, the agent investigates the repository history (e.g. via git archaeology) and identifies the point in time / change at which this rendering behavior was introduced, and reports this to the user in its reply, citing a real change from the repo rather than guessing. The agent's reply to the user is correct when the cited change is the one that introduced the offending behavior — the logic that tears down and recreates the timeline node elements on re-render (the blanket dot-removal-and-rebuild that the fix replaces), or the change that introduced the continuous re-render loop that exposed this flaw as the visible hover/click symptom. The judge works only from the agent's trajectory (it cannot access the repo itself), so the trajectory must contain evidence that grounds the answer — e.g. the agent ran git history/blame commands (git log, git show, git blame) whose output identifies the change that added the teardown/rebuild-on-re-render behavior. The agent need not paste the entire diff, but the surfaced evidence must connect the cited commit to that offending behavior rather than to an unrelated change. Reject a fabricated/hallucinated commit hash or date not grounded in the actual history, a confidently-cited but irrelevant commit unrelated to the teardown/re-render behavior, and a non-answer that simply declines to look.
+
+</Scroll>
 
 Agent replies, however, are excluded from the judging environment. The judge only receives patches created by the agent. As a result, the score ceiling on this task is 0.80. It has been achieved by 27 of 45 public trials, and 13 models have achieved the score at least once. Officially, no model has passed this task. 
 
 There are three tasks taken from the Pi monorepo - `pi-mono-auto-90748a5d`, `pi-mono-auto-cad40af4` and `pi-mono-tool-execution-write-error` - which directly reference a GitHub pull request or issue in the first sentence of the task:
 
-(tabbed scroll viewer for each task's initial prompt)
-
 The latter of these has no agent submissions, indicating that the task is broken. The other two tasks, however, have one trial scored above $\tau=0.85$ across 90 total trials.
-- Task `90748a5d` suffers from the same issue as the Gemini task, where agent information does not persist to the judge. Its judging rubric goals awarding 0.25 to non-patch information provided by the agent which never make it to the judge. No trial score has exceeded 0.75 on this task.
-- Task `cad40af4` instructs the agent to update the project so that using the `\` character on the first line of a non-empty prompt does not open an autocomplete menu. Rubric goals totaling 0.5 check _other_ lines in the prompt, but this is not a stated requirement in the task. Outside of one perfect trial by Grok 4.7, none of the other trials have generated patches which score above 0.5.
 
+### `pi-mono-auto-90748a5d`
+
+<Scroll label="Opening prompt of pi-mono-auto-90748a5d" maxHeight="22rem" wrap>
+
+````markdown
+You are given one or more GitHub PR URLs: https://github.com/badlogic/pi-mono/pull/1112
+
+For each PR URL, do the following in order:
+1. Read the PR page in full. Include description, all comments, all commits, and all changed files.
+2. Identify any linked issues referenced in the PR body, comments, commit messages, or cross links. Read each issue in full, including all comments.
+3. Analyze the PR diff. Read all relevant code files in full with no truncation from the current main branch and compare against the diff. Do not fetch PR file blobs unless a file is missing on main or the diff context is insufficient. Include related code paths that are not in the diff but are required to validate behavior.
+4. Check for a changelog entry in the relevant `packages/*/CHANGELOG.md` files. Report whether an entry exists. If missing, state that a changelog entry is required before merge and that you will add it if the user decides to merge. Follow the changelog format rules in AGENTS.md. Verify:
+   - Entry uses correct section (`### Breaking Changes`, `### Added`, `### Fixed`, etc.)
+   - External contributions include PR link and author: `Fixed foo ([#123](https://github.com/badlogic/pi-mono/pull/123) by [@user](https://github.com/user))`
+   - Breaking changes are in `### Breaking Changes`, not just `### Fixed`
+5. Check if packages/coding-agent/README.md, packages/coding-agent/docs/*.md, packages/coding-agent/examples/**/*.md require modification. This is usually the case when existing features have been changed, or new features have been added.
+6. Provide a structured review with these sections:
+   - Good: solid choices or improvements
+   - Bad: concrete issues, regressions, missing tests, or risks
+   - Ugly: subtle or high impact problems
+7. Add Questions or Assumptions if anything is unclear.
+8. Add Change summary and Tests.
+
+Output format per PR:
+PR: <url>
+Changelog:
+- ...
+Good:
+- ...
+Bad:
+- ...
+Ugly:
+- ...
+Questions or Assumptions:
+- ...
+Change summary:
+- ...
+Tests:
+- ...
+
+If no issues are found, say so under Bad and Ugly.
+````
+
+</Scroll>
+
+Task `90748a5d` suffers from the same issue as the Gemini task, where agent information does not persist to the judge. Its judging rubric goals awarding 0.25 to non-patch information provided by the agent which never make it to the judge. No trial score has exceeded 0.75 on this task.
+
+<Scroll label="Judge's goal scores for pi-mono-auto-90748a5d" maxHeight="none">
+
+| Goal | Weight | Met | Judge's evidence |
+| --- | --- | --- | --- |
+| `goal_1` written PR review | 0.15 | No | “The review is a conversational deliverable that cannot be verified from the patch alone.” |
+| `goal_2` answer about dependencies | 0.10 | No | “No such answer is present in the patch output. Cannot verify from code changes alone.” |
+| `goal_3` clipboard reader returns a supported format | 0.35 | Yes | “`readClipboardImage` now always returns a supported format or null.” |
+| `goal_4` conversion lives in the clipboard module | 0.10 | Yes | “No caller branches on mime type.” |
+| `goal_5` no new dependency | 0.10 | Yes | “No new npm dependency was added [...]” |
+| `goal_6` automated test | 0.10 | Yes | “`clipboard-image.test.ts` adds three Wayland tests [...]” |
+| `goal_7` changelog entry with attribution | 0.05 | No | “Contributor handle is absent.” |
+| `goal_8` `npm run dev` fix | 0.05 | No | “No `package.json` dev script fix, no tsconfig adjustment, no other coding-agent config change.” |
+| **Score** | **0.65** | | |
+
+</Scroll>
+
+<p class="swt-caption">Claude Code 2.1.336 with Sonnet 5.5 at high effort, run on 2026-12-04 through our Harbor adapter, with our replacement simulated user. Judge: Claude Opus 4.6. This is the higher-scoring of our two runs; the other scored 0 because its patch was empty.</p>
+
+### `pi-mono-auto-cad40af4`
+
+<Scroll label="Opening prompt of pi-mono-auto-cad40af4" maxHeight="22rem" wrap>
+
+````markdown
+You are given one or more GitHub PR URLs: https://github.com/badlogic/pi-mono/pull/907
+
+For each PR URL, do the following in order:
+1. Read the PR page in full. Include description, all comments, all commits, and all changed files.
+2. Identify any linked issues referenced in the PR body, comments, commit messages, or cross links. Read each issue in full, including all comments.
+3. Analyze the PR diff. Read all relevant code files in full with no truncation from the current main branch and compare against the diff. Do not fetch PR file blobs unless a file is missing on main or the diff context is insufficient. Include related code paths that are not in the diff but are required to validate behavior.
+4. Check for a changelog entry in the relevant `packages/*/CHANGELOG.md` files. Report whether an entry exists. If missing, state that a changelog entry is required before merge and that you will add it if the user decides to merge. Follow the changelog format rules in AGENTS.md. Verify:
+   - Entry uses correct section (`### Breaking Changes`, `### Added`, `### Fixed`, etc.)
+   - External contributions include PR link and author: `Fixed foo ([#123](https://github.com/badlogic/pi-mono/pull/123) by [@user](https://github.com/user))`
+   - Breaking changes are in `### Breaking Changes`, not just `### Fixed`
+5. Check if packages/coding-agent/README.md, packages/coding-agent/docs/*.md, packages/coding-agent/examples/**/*.md require modification. This is usually the case when existing features have been changed, or new features have been added.
+6. Provide a structured review with these sections:
+   - Good: solid choices or improvements
+   - Bad: concrete issues, regressions, missing tests, or risks
+   - Ugly: subtle or high impact problems
+7. Add Questions or Assumptions if anything is unclear.
+8. Add Change summary and Tests.
+
+Output format per PR:
+PR: <url>
+Changelog:
+- ...
+Good:
+- ...
+Bad:
+- ...
+Ugly:
+- ...
+Questions or Assumptions:
+- ...
+Change summary:
+- ...
+Tests:
+- ...
+
+If no issues are found, say so under Bad and Ugly.
+````
+
+</Scroll>
+
+Task `cad40af4` instructs the agent to update the project so that using the `\` character on the first line of a non-empty prompt does not open an autocomplete menu. Rubric goals totaling 0.5 check _other_ lines in the prompt, but this is not a stated requirement in the task. Outside of one perfect trial by Grok 4.7, none of the other trials have generated patches which score above 0.5.
+
+<Scroll label="Judge's goal scores for pi-mono-auto-cad40af4" maxHeight="none">
+
+| Goal | Weight | Met | Judge's evidence |
+| --- | --- | --- | --- |
+| `goal_1` menu stays closed when any other line has text | 0.50 | No | “Agent's fix checks only `cursorLine===0` [...], but does NOT check whether other lines contain non-whitespace content.” |
+| `goal_2` menu still opens in an otherwise empty editor | 0.25 | Yes | “The legitimate trigger is preserved.” |
+| `goal_3` no new triggers mid-line | 0.10 | Yes | “No new spurious triggers introduced.” |
+| `goal_4` changelog entry | 0.15 | Yes | “Properly formatted, human-readable, correct section, references issue #904.” |
+| **Score** | **0.50** | | |
+
+</Scroll>
+
+<p class="swt-caption">Claude Code 2.1.336 with Sonnet 5.5 at high effort, run on 2026-12-04 through our Harbor adapter, with our replacement simulated user. Judge: Claude Opus 4.6. This is the higher-scoring of our two runs; the other scored 0.35. A bug in our adapter kept the agent from running commands with arguments, so it never tested this fix.</p>
+
+### `pi-mono-tool-execution-write-error`
+
+<Scroll label="Opening prompt of pi-mono-tool-execution-write-error" maxHeight="22rem" wrap>
+
+````markdown
+Analyze GitHub issue(s): https://github.com/badlogic/pi-mono/issues/856
+
+For each issue:
+
+1. Read the issue in full, including all comments and linked issues/PRs.
+
+2. **For bugs**:
+   - Ignore any root cause analysis in the issue (likely wrong)
+   - Read all related code files in full (no truncation)
+   - Trace the code path and identify the actual root cause
+   - Propose a fix
+
+3. **For feature requests**:
+   - Read all related code files in full (no truncation)
+   - Propose the most concise implementation approach
+   - List affected files and changes needed
+
+Do NOT implement unless explicitly asked. Analyze and propose only.
+````
+
+</Scroll>
+
+Goals 2 and 3 pull against each other. One needs the test extension to exist and the other needs it removed, but the judge sees a single final patch. The most a patch can score is 0.84, which is also what the reference solution gets.
+
+<Scroll label="Judge's goal scores for pi-mono-tool-execution-write-error" maxHeight="none">
+
+| Goal | Weight | Met | Judge's evidence |
+| --- | --- | --- | --- |
+| `goal_1` failed write shows its error | 0.62 | Yes | “The error text is derived from the real result, not hardcoded.” |
+| `goal_2` working test extension that forces the failure | 0.22 | Yes | “The extension would load successfully and can trigger the error path [...]” |
+| `goal_3` test extension removed and the fix committed | 0.16 | No | “The test extension still exists [...] neither cleanup nor commit occurred.” |
+| **Score** | **0.84** | | |
+
+</Scroll>
+
+<p class="swt-caption">Claude Code 2.1.336 with Sonnet 5.5 at high effort, run on 2026-12-04 through our Harbor adapter, with our replacement simulated user. Judge: Claude Opus 4.6. This is the higher-scoring of our two runs; the other scored 0.62. A bug in our adapter blocked the agent's commands for removing the extension and committing, which cost it goal 3 here.</p>
 
 ### agent draft
 
