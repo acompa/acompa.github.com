@@ -6,7 +6,7 @@
   margin: 2.25rem 0;
 }
 
-.swt-legend {
+.swt-figure .swt-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 1.1rem;
