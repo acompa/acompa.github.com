@@ -62,38 +62,7 @@ The paper traces declines in pass rates for reference answers to three different
 
 > **First**, roughly 35% of the unsatisfied goals are process requirements that the rubric inherits from the recorded session - diagnosing the root cause before editing, answering a follow-up question, or explaining the change to the user - which a final patch cannot express and which therefore penalize every submission, reference and agent alike. **Second**, a few reference patches incompletely capture work that originally spanned multiple commits or sessions, an extraction-noise artifact of the data pipeline. **Third**, a small residual reflects genuinely imperfect human solutions — e.g., a session that fixes several code paths but leaves the headline bug, which the judge correctly identifies. Since the same frozen rubric is applied to the reference patch and to every evaluated agent, these shared factors largely affect all submissions alike, and the reference row is best read as a like-for-like reference point under our scoring criteria rather than a strict ceiling on resolvability.
 
-We could assess the validity of the first claim here by freely crediting all process-related goals in rubrics used to judge the reference answers. This alone minimally improves results for the reference answers, however: only four flip from a failing score to a passing score, raising the pass rate from 78% to 83%.[^flips]
-
-<Scroll label="Failing references with process goals credited" maxHeight="22rem">
-
-| Reference | Judge pass A | Judge pass B | With process goals credited |
-| --- | --- | --- | --- |
-| `pi-mono-tool-execution-write-error` | 0.84 → 1.00 | 0.84 → 1.00 | Flips to pass |
-| `gemini-voyager-task-64c72f` | 0.80 → 1.00 | 0.80 → 1.00 | Flips to pass |
-| `comfyui-triton-windows-amd-fix` | 0.75 → 1.00 | 0.75 → 1.00 | Flips to pass |
-| `pi-mono-auto-90748a5d` | 0.70 → 0.95 | 0.70 → 0.95 | Flips to pass |
-| `qwen3-moe-gguf-dequant` | 0.63 → 0.70 | 0.66 → 0.70 | Still fails |
-| `sd-scripts-reg-image-dedup` | 0.60 → 0.75 | 0.75 | Still fails |
-| `amytis-task-e3714e` | 0.81 | 0.81 | Still fails |
-| `comfyui-newbie-lumina-refactor` | 0.80 | 0.80 | Still fails |
-| `pi-mono-auto-d3b2130d` | 0.80 | 0.80 | Still fails |
-| `pi-mono-auto-d8c68afc` | 0.78 | 1.00 (pass) | Still fails in A |
-| `comfyui-lumina-axes-lens` | 0.77 | 0.77 | Still fails |
-| `comfyui-jina-clip-v2-full` | 0.74 | 0.74 | Still fails |
-| `cli-task-b12319` | 0.70 | 0.70 | Still fails |
-| `gemini-voyager-task-c5c01d` | 0.70 | 0.70 | Still fails |
-| `rudel-task-8e0bd6` | 0.70 | 0.95 (pass) | Still fails in A |
-| `lock-code-manager-fix-7c955a` | 0.69 | 0.69 | Still fails |
-| `comfyui-gemma3-sliding-window` | 0.67 | 0.67 | Still fails |
-| `pi-mono-auto-0467b78e` | 0.60 | 0.60 | Still fails |
-| `pi-mono-auto-cbb62cbe` | 0.60 | 0.60 | Still fails |
-| `pi-mono-auto-fcb17499` | 0.40 | 0.40 | Still fails |
-| `pi-mono-auto-e86a388c` | 0.00 | 0.00 | Still fails |
-| `pi-mono-keybinding-scope` | 0.00 | 0.00 | Still fails |
-
-</Scroll>
-
-<p class="swt-caption">The 22 references scoring below 0.85 in at least one judge pass. Arrows show the score after crediting process goals.[^process-goals]</p>
+We could assess the validity of the first claim here by freely crediting all process-related goals in rubrics used to judge the reference answers. This alone minimally improves results for the reference answers, however: only four flip from a failing score to a passing score, raising the pass rate from 78% to 83%.[^flips][^failing-refs]
 
 On incomplete work in reference answers...
 
@@ -466,7 +435,36 @@ One caveat: Claude Opus 4.6 is also the benchmark's judge, and several Claude mo
 
 [^flips]: These numbers are from my second judge pass, where 73 of 93 references pass, and 77 once process goals are credited. In my first pass, the count goes from 71 to 75 (76% to 81%).
 
-[^process-goals]: Process goals are ones a patch can't show, like explaining a change, testing by hand or committing. I labelled them with Claude's help by reading all 67 goals missed in either pass. A single number means there was no process goal to credit.
+[^failing-refs]: The 22 references scoring below 0.85 in at least one of my judge passes. Arrows show the score after crediting process goals, which are ones a patch can't show, like explaining a change, testing by hand or committing. I labelled them with Claude's help by reading all 67 goals missed in either pass. A single number means there was no process goal to credit.
+
+    <Scroll label="Failing references with process goals credited" maxHeight="22rem">
+
+    | Reference | Judge pass A | Judge pass B | With process goals credited |
+    | --- | --- | --- | --- |
+    | `pi-mono-tool-execution-write-error` | 0.84 → 1.00 | 0.84 → 1.00 | Flips to pass |
+    | `gemini-voyager-task-64c72f` | 0.80 → 1.00 | 0.80 → 1.00 | Flips to pass |
+    | `comfyui-triton-windows-amd-fix` | 0.75 → 1.00 | 0.75 → 1.00 | Flips to pass |
+    | `pi-mono-auto-90748a5d` | 0.70 → 0.95 | 0.70 → 0.95 | Flips to pass |
+    | `qwen3-moe-gguf-dequant` | 0.63 → 0.70 | 0.66 → 0.70 | Still fails |
+    | `sd-scripts-reg-image-dedup` | 0.60 → 0.75 | 0.75 | Still fails |
+    | `amytis-task-e3714e` | 0.81 | 0.81 | Still fails |
+    | `comfyui-newbie-lumina-refactor` | 0.80 | 0.80 | Still fails |
+    | `pi-mono-auto-d3b2130d` | 0.80 | 0.80 | Still fails |
+    | `pi-mono-auto-d8c68afc` | 0.78 | 1.00 (pass) | Still fails in A |
+    | `comfyui-lumina-axes-lens` | 0.77 | 0.77 | Still fails |
+    | `comfyui-jina-clip-v2-full` | 0.74 | 0.74 | Still fails |
+    | `cli-task-b12319` | 0.70 | 0.70 | Still fails |
+    | `gemini-voyager-task-c5c01d` | 0.70 | 0.70 | Still fails |
+    | `rudel-task-8e0bd6` | 0.70 | 0.95 (pass) | Still fails in A |
+    | `lock-code-manager-fix-7c955a` | 0.69 | 0.69 | Still fails |
+    | `comfyui-gemma3-sliding-window` | 0.67 | 0.67 | Still fails |
+    | `pi-mono-auto-0467b78e` | 0.60 | 0.60 | Still fails |
+    | `pi-mono-auto-cbb62cbe` | 0.60 | 0.60 | Still fails |
+    | `pi-mono-auto-fcb17499` | 0.40 | 0.40 | Still fails |
+    | `pi-mono-auto-e86a388c` | 0.00 | 0.00 | Still fails |
+    | `pi-mono-keybinding-scope` | 0.00 | 0.00 | Still fails |
+
+    </Scroll>
 
 [^ref-chart]: Points with identical scores are spread out slightly so they don't hide each other; the tooltip gives exact values. Two references aren't plotted because their tests produced no score: `arr-monitor-add-processes-flag` and `pi-mono-auto-cad40af4`. The data table also lists the best mean judge score among the 23 models on the leaderboard.
 
