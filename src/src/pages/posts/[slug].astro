@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCitation from '../../components/PostCitation.astro';
+import { citationKeys } from '../../data/citations';
 import { getEntry } from 'astro:content';
 import { getVisibleBlogPosts } from '../../lib/posts';
 
@@ -19,6 +21,7 @@ if (!entry || (!import.meta.env.DEV && entry.data.draft)) {
 
 const { Content } = await entry.render();
 const { data } = entry;
+const citationKey = citationKeys[entry.slug];
 const fileSlug = entry.id.replace(/\.mdx?$/i, '');
 ---
 <BaseLayout title={data.title} description={data.description} noindex={data.unlisted}>
@@ -54,6 +57,9 @@ const fileSlug = entry.id.replace(/\.mdx?$/i, '');
       )}
     </header>
     <Content />
+    {citationKey && (
+      <PostCitation citationKey={citationKey} title={data.title} pubDate={data.pubDate} slug={entry.slug} />
+    )}
   </article>
   <script>
     const resetTimers = new WeakMap<HTMLButtonElement, number>();

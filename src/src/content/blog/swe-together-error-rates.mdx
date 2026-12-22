@@ -14,16 +14,16 @@ import PromptExcerpt from '../../components/PromptExcerpt.astro';
 
 {/* Full outline: https://claude.ai/artifact/BN5SwaF8DEKBZXMaaqgpY4 */}
 
-Earlier this year, my research work at Not Diamond involved auditing multi-turn benchmarks for coding agents. These benchmarks increase the realism of a coding task by mimicking user behavior mined from historical sessions, at the expense of introducing more opportunities for the assessed agent to earn passing grades unfairly.
+Earlier this year, my research work at Not Diamond involved auditing multi-turn benchmarks for coding agents. These benchmarks increase the realism of a coding task by mimicking user behavior mined from historical sessions, at the expense of introducing more ways to grade the assessed agent unfairly.
 
-One of these benchmarks is [SWE-Together](https://togetherbench.com) ([Wu et al., 2026](https://arxiv.org/abs/2606.29957)), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning 25 open-source repositories. Its tasks are distilled from over 11,000 recorded sessions between users and coding agents.[^sources] Tasks pin a specific repository to a commit. After each agent turn, a simulated user (an LLM following a script derived from the original session) can stay silent, ask a question, redirect the agent or add requirements. The public leaderboard for SWE-Together now shows results for 23 different models.
+One of these benchmarks is [SWE-Together](https://togetherbench.com) ([Wu et al., 2026](https://arxiv.org/abs/2606.29957)), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning 25 open-source repositories. Its tasks are distilled from over 11,000 recorded sessions between users and coding agents.[^sources] Each task pins a repository to a specific commit. After each agent turn, a simulated user (an LLM following a script derived from the original session) can stay silent, ask a question, redirect the agent or add requirements. The public leaderboard for SWE-Together now shows results for 23 different models.
 
-I recently audited this benchmark and discovered issues which span across
+I recently audited SWE-Together while preparing to contribute a [Harbor](https://www.harborframework.com) adapter which meets that project's contribution guidelines. During this audit I discovered issues which span three areas:
 1. reference answers, judging rubrics and deterministic tests,
 2. task and environment design leading to unsolvable tasks, and
-3. design of the simulated user's instructions
+3. the design of the simulated user's instructions.
 
-This post will focus on the first two groups of issues regarding task definition and verification.[^1]
+This post focuses on the first two groups, which concern task definition and verification.[^1]
 
 ## Verifying the verifiers
 
@@ -38,33 +38,33 @@ N = 109,\ k = 2
 $$
 
 My audit started by inspecting two common edge cases with task verifiers:
-1. *Does a task verifier score an empty answer higher than 0.0?* If not, answers to such a task will have a higher scoring floor than we might expect.
+1. *Does a task verifier score an empty answer higher than 0.0?* If so, answers to such a task will have a higher scoring floor than we might expect.
 2. *Does a task verifier score the oracle answer with a perfect 1.0?* If not, answers to that task could have a lower ceiling than we might expect.
 
 In the case of benchmarks with threshold-based pass heuristics - like SWE-Together - any limitations on potential scores can lead to unintended task outcomes. (We'll see more of this later in the post.)
 
 ### Imbalance in deterministic testing
 
-My audit identified 34 tasks where an empty answer is assigned a non-zero score by deterministic tests. On seven of these tasks, a no-op answer passes at least 50% of the deterministic checks. On the tail end, two tasks - `agent-swarm-task-4a881b` and `sd-scripts-reg-image-dedup` - achieve correctness scores of 1.0 and 0.9 on hard tests. 
+My audit identified 34 tasks where an empty answer is assigned a non-zero score by deterministic tests. On seven of these tasks, an empty answer scores at least 0.5. At the extreme, two tasks - `agent-swarm-task-4a881b` and `sd-scripts-reg-image-dedup` - award an empty answer 1.0 and 0.9.
 
-More generally, the prevalence of non-zero "no-op" leads to an imbalance in the practical floor for each task's scores (<a href="#appendix-a" id="cite-appendix-a">Appendix A</a>):
+More generally, these non-zero scores mean that the practical scoring floor varies from task to task (<a href="#appendix-a" id="cite-appendix-a">Appendix A</a>):
 
 <ScoreFloors />
 
 Doing nothing won't earn credit on the leaderboard, though. The judge's score decides the rankings, and an empty answer always receives a 0.0 there.[^empty-patch]
 
-A quick inspection suggests 15 of these 34 tasks use tests which operate as regression checks. These sorts of checks were not applied universally across the benchmark's 109 tasks, however. 
-These tests could have been included as pass-to-pass gates, but this would contradict both the live codebase and the 
+A quick inspection suggests 15 of these 34 tasks use tests which operate as regression checks. These sorts of checks were not applied universally across the benchmark's 109 tasks, however.
+These tests could have been included as pass-to-pass (P2P) gates, but such a decision would contradict the benchmark's live codebase. Deterministic test results are not forwarded to the judge, so any P2P failures will not steer the judge's final score.
 
 ### Reference answers with process requirements
 
 It's worth restating that the benchmark assigns credit through _judging_ scores, and not deterministic test outcomes. SWE-Together includes reference answers for 93 of the benchmark's 109 tasks, and reports a judge pass rate of 78% for those reference answers using the default threshold $\tau = 0.85$.
 
-The paper traces declines in pass rates for reference answers to three different sources (emphasis mine):
+The paper traces the reference answers' failures to three different sources (emphasis mine):
 
-> **First**, roughly 35% of the unsatisfied goals are process requirements that the rubric inherits from the recorded session - diagnosing the root cause before editing, answering a follow-up question, or explaining the change to the user - which a final patch cannot express and which therefore penalize every submission, reference and agent alike. **Second**, a few reference patches incompletely capture work that originally spanned multiple commits or sessions, an extraction-noise artifact of the data pipeline. **Third**, a small residual reflects genuinely imperfect human solutions — e.g., a session that fixes several code paths but leaves the headline bug, which the judge correctly identifies. Since the same frozen rubric is applied to the reference patch and to every evaluated agent, these shared factors largely affect all submissions alike, and the reference row is best read as a like-for-like reference point under our scoring criteria rather than a strict ceiling on resolvability.
+> **First**, roughly 35% of the unsatisfied goals are process requirements that the rubric inherits from the recorded session—diagnosing the root cause before editing, answering a follow-up question, or explaining the change to the user—which a final patch cannot express and which therefore penalize every submission, reference and agent alike. **Second**, a few reference patches incompletely capture work that originally spanned multiple commits or sessions, an extraction-noise artifact of the data pipeline. **Third**, a small residual reflects genuinely imperfect human solutions—e.g., a session that fixes several code paths but leaves the headline bug, which the judge correctly identifies. Since the same frozen rubric is applied to the reference patch and to every evaluated agent, these shared factors largely affect all submissions alike, and the reference row is best read as a like-for-like reference point under our scoring criteria rather than a strict ceiling on resolvability.
 
-We could assess the validity of the first claim here by freely crediting all process-related goals in rubrics used to judge the reference answers. This alone minimally improves results for the reference answers, however: only four flip from a failing score to a passing score, raising the pass rate from 78% to 83% (<a href="#appendix-b" id="cite-appendix-b">Appendix B</a>).
+We can estimate how much the first source matters by crediting every process-related goal when judging the reference answers. This alone only slightly improves their results, however: four flip from a failing score to a passing score, raising the pass rate from 78% to 83% (<a href="#appendix-b" id="cite-appendix-b">Appendix B</a>).
 
 On incomplete work in reference answers...
 
@@ -72,19 +72,19 @@ On incomplete work in reference answers...
 
 Separately, `pi-mono-auto-d3b2130d` shows how a rubric can reward the wrong behavior. The user suggests a shared pi-package keyword for their npm packages, then clarifies where it belongs: "no, add it to `../pi-doom/` `../pi-package-test/` and `../pi-gitlab-duo/`".
 
-Those three repositories don't exist in the task's environment, however. What's more, the rubric gives full credit for editing the current repository's packages _instead_ of adding it to those directories. That goal contributes 0.20, and agents which (reasonably) skip the goal can only achieve a score of 0.8 - just below $\tau$. Notably, the reference answer only updates documentation and fails for exactly this reason.
+Those three repositories don't exist in the task's environment, however. What's more, the rubric gives full credit for editing the current repository's packages _instead_ of adding the keyword to those three. That goal contributes 0.20, and agents which (reasonably) skip the goal can only achieve a score of 0.80 - just below $\tau$. Notably, the reference answer only updates documentation and fails for exactly this reason.
 
-When I ran this task 14 times across seven models (<a href="#appendix-c" id="cite-appendix-c">Appendix C</a>), six trials edited the current repository's packages without being asked. Those six trials scored 1.0, while the other eight trials topped out at 0.80. 
+When I ran this task 14 times across seven models (<a href="#appendix-c" id="cite-appendix-c">Appendix C</a>), six trials edited the current repository's packages without being asked. Those six trials scored 1.0, while the other eight trials topped out at 0.80.
 
 ### Exploring reference answers
 
-Below, you can see the distribution of reference answer scores plotted as a function of (1) deterministic test scores and (2) judging scores. I reproduced judge scores using Claude Opus 4.6; the displayed number is an average of two judging trials ([Appendix A](#appendix-a)).
+The chart below plots each reference answer by its (1) deterministic test score and (2) judge score. I reproduced the judge scores using Claude Opus 4.6; each is an average of two judging trials ([Appendix A](#appendix-a)).
 
 <ReferenceScores />
 
 ## Example: verifying `agent-swarm-task-4a881b`
 
-Here, I review `agent-swarm-task-4a881b` ([leaderboard link](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b)) as an example of a task with uninformative correctness checks.
+`agent-swarm-task-4a881b` ([leaderboard link](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b)) is an example of a task with uninformative correctness checks.
 
 The task asks for one-time schedules:
 
@@ -123,7 +123,7 @@ A thin wrapper that invokes the `desplega:implementing` skill with autonomy cont
 
 An empty answer here achieves 1.0 _by default_. Specifically, the task's verifier consists of [8 fail-to-pass tests](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/tasks/agent-swarm-task-4a881b/tests/install_config.json) (<a href="#appendix-d" id="cite-appendix-d">Appendix D</a>) which only cover existing scheduling features, so a no-op submission will always be correct.
 
-Interestingly, the task also suffers from design issues: despite this fail-to-pass situation, it has not been solved by any of the 23 models evaluated [on the public leaderboard](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b). Out of curiosity, I ran this task locally using Sonnet 5.5 with high effort, and noticed the following:
+The task also suffers from design issues: although an empty answer passes every test, none of the 23 models evaluated [on the public leaderboard](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b) have passed the judge. Out of curiosity, I ran this task locally using Sonnet 5.5 with high effort, and noticed the following:
 
 <Trajectory label="Trajectory excerpt" maxHeight="28rem">
 
@@ -170,11 +170,11 @@ The omission of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's e
 
 </Scroll>
 
-These four goals are worth 0.44 in total score. Notably, the public leaderboard shows only three trials (out of 46 total, across 23 models) achieving a score above $(1.0 - 0.44 = 0.56)$: two from Claude Opus 5.5, and one from GPT-6 Astra. None of the 23 benchmarked models have passed this task.
+These four goals are worth 0.44 in total score. Notably, the public leaderboard shows only three trials (out of 46 total, across 23 models) achieving a score above $(1.0 - 0.44 = 0.56)$: two from Claude Opus 5.5, and one from GPT-6 Astra.
 
 ## Partial information affects agents and judges
 
-In my audit, `agent-swarm-task-4a881b` was uniquely affected by both verifier-side and task-side omissions. This section describes several other tasks where outcomes are only affected by withheld or partial instructions to the judge or coding agent.
+`agent-swarm-task-4a881b` is affected by both verifier-side and task-side omissions. This section describes several other tasks where the judge or the coding agent receives only partial information.
 
 ### `gemini-voyager-task-64c72f`
 As defined, `gemini-voyager-task-64c72f` fails to provide the _judge_ with critical scoring information. This task's rubric includes two goals totaling 0.20 which depend on review of the agent's chat replies (edited for clarity):
@@ -187,7 +187,7 @@ As defined, `gemini-voyager-task-64c72f` fails to provide the _judge_ with criti
 
 </Scroll>
 
-Agent replies, however, are excluded from the judging environment, and the judge only receives patches created by the agent. As a result, the score ceiling on this task is 0.80. It has been achieved by 27 of 45 public trials, and 16 models have achieved the score at least once. Officially, no model has passed this task. 
+Agent replies, however, are excluded from the judging environment, and the judge only receives patches created by the agent. As a result, the score ceiling on this task is 0.80. 27 of 45 public trials have reached that ceiling, and 16 models have done so at least once. Officially, no model has passed this task.
 
 One of my local Sonnet 5.5 trials shows the missing information. The agent replied in Chinese and named a real commit from the project's history as the source of the bug:
 
@@ -213,7 +213,7 @@ The rubric for that goal says "[t]he judge works only from the agent's trajector
 
 ### `pi-mono-auto-90748a5d`
 
-Omitted information also manifests as rejected network retrieval attempts. Both `pi-mono-auto-90748a5d` and `pi-mono-auto-cad40af4` suffer from this, and have one trial scored above $\tau=0.85$ across 89 total trials.
+Omitted information also takes the form of blocked network requests. Both `pi-mono-auto-90748a5d` and `pi-mono-auto-cad40af4` suffer from this, and only one of their 89 combined public trials scored above $\tau=0.85$.
 
 We start with `pi-mono-auto-90748a5d`:
 
@@ -258,7 +258,7 @@ If no issues are found, say so under Bad and Ugly.
 
 </PromptExcerpt>
 
-`90748a5d` suffers from the same issue as the Gemini task, where agent information does not persist to the judge. Its judging rubric goals awarding 0.25 to non-patch information provided by the agent which never make it to the judge. No trial score has exceeded 0.75 on this task.
+`90748a5d` also shares an issue with the Gemini task: the agent's replies never reach the judge. Its rubric awards 0.25 for information which the agent provides outside of its patch, and no public trial score has exceeded 0.75.
 
 <Scroll label="Judge's goal scores for pi-mono-auto-90748a5d" maxHeight="none">
 
@@ -321,7 +321,7 @@ If no issues are found, say so under Bad and Ugly.
 
 </PromptExcerpt>
 
-Task `cad40af4` instructs the agent to update the project so that using the `/` character in a non-empty prompt does not open an autocomplete menu. A follow-up message asks for the menu to open only "if the first char in the first line is /". One goal worth 0.50 also requires it to stay closed when any other line has text. Outside of one perfect trial by Grok 4.7, none of the other trials have generated patches which score above 0.5.
+Task `cad40af4` instructs the agent to update the project so that using the `/` character in a non-empty prompt does not open an autocomplete menu. A follow-up message asks for the menu to open only "if the first char in the first line is /". One goal worth 0.50 also requires it to stay closed when any other line has text. Apart from one perfect trial by Grok 4.7, no public trial has scored above 0.50.
 
 <Scroll label="Judge's goal scores for pi-mono-auto-cad40af4" maxHeight="none">
 
@@ -362,7 +362,7 @@ Do NOT implement unless explicitly asked. Analyze and propose only.
 
 </PromptExcerpt>
 
-Task `pi-mono-tool-execution-write-error` has the same problem as the previous two `pi-mono` tasks, plus two rubric goals which pull against each other. One goal asks for mid-trajectory evidence of a test extension, which - as we've previously established - never makes it to the judge. The other asks for the _removal_ of said test extension. The SWE-Together run harness makes this impossible, because commits are all collapsed into a single patch. These issues lead to a de-facto score ceiling of 0.84, and the task cannot pass as constructed.
+Task `pi-mono-tool-execution-write-error` also opens with a blocked link, and adds two rubric goals which pull against each other. One goal asks for a working test extension, while the other asks for the _removal_ of that same extension. An agent could satisfy both over the course of a session, but the SWE-Together run harness collapses its work into a single patch, so the judge only sees the final state. This leads to a de facto score ceiling of 0.84, and the task cannot pass as constructed.
 
 <Scroll label="Judge's goal scores for pi-mono-tool-execution-write-error" maxHeight="none">
 
@@ -381,11 +381,27 @@ No public trial score has exceeded 0.62 on this task: 13 of 45 trials scored 0.6
 
 ### How common is missing information?
 
-These aren't isolated cases: at least 33 of the benchmark's 109 tasks refer to something the agent can't access, like a blocked link or a missing file (<a href="#appendix-g" id="cite-appendix-g">Appendix G</a>). That doesn't always doom a task, though. 22 of 23 models pass `pi-mono-auto-a4fca584`, even though its issue link is blocked.
+These aren't isolated cases: at least 33 of the benchmark's 109 tasks refer to something the agent can't fully access, like a blocked link or a missing file (<a href="#appendix-g" id="cite-appendix-g">Appendix G</a>). That doesn't always doom a task, though. 22 of 23 models pass `pi-mono-auto-a4fca584`, even though its issue link is blocked.
+
+## Recommendations
+
+My audit of SWE-Together was informed, in part, by the contribution guidelines of the Harbor framework. In the spirit of those guidelines, I recommend the following changes:
+
+- **Ensure that every reference answer passes the task's verifiers.** For SWE-Together, this would mean that the reference answer must succeed on all deterministic tests while receiving a judge score which satisfies the pass threshold of $\tau=0.85$.
+- **Confirm that empty answers cannot pass the task's verifiers (unless explicitly intended).** While the benchmark's judging logic excludes empty answers, its deterministic tests should also reject any answer which obviously doesn't solve the task.
+- **Bundle all information required to complete the task into the environment.** Including the content of relevant GitHub issues and pull requests avoids two failure modes: retrieval failure against live pages, and _temporal leakage_, where a page's content changes after the benchmark's authors have reviewed it.
+- **Provide the agent's trajectory to the judge along with its patch, or remove the goals which depend on it.** Some rubric goals grade the agent's replies, which the judge never sees. The paper itself acknowledges that a final patch cannot express these requirements. If the trajectory is included, reference answers should be judged alongside their recorded sessions, too.
+
+Beyond those guideline-inspired suggestions, I offer two others:
+
+- **Investigate every reference answer on which the tests and the judge disagree.** This happens for 35 of the 91 references I could test: 32 pass only the judge, and three pass only the tests. While the authors explain that tests alone can be misleading, test-judge disagreement still suggests a verifier or reference which should be inspected.
+- **Check each rubric goal against the user's request and the other goals.** Goals should reward work requested by the user. They should not reward undesired work (as in `pi-mono-auto-d3b2130d`) or conflict with another goal (as in `pi-mono-tool-execution-write-error`). The highest score a patch can earn should also be at least $\tau$.
 
 ## Conclusion
 
-Benchmark design requires significant effort. Model capabilities are rapidly evolving, and eval tasks, environments and verifiers must challenge these models while defending against answer leakage and non-deterministic judging. SWE-Together offers an informative, open-source example which mostly succeeds in balancing these goals. I'm grateful to the authors for sharing their work publicly, as I've learned tremendously from it.
+Benchmark design requires significant effort. Model capabilities are rapidly evolving, and eval tasks, environments and verifiers must challenge these models while defending against unfair scoring and missing information. SWE-Together offers an informative, open-source example which mostly succeeds in balancing these goals. I'm grateful to the authors for sharing their work publicly, as I've learned tremendously from it.
+
+I started this audit with two inexpensive checks: submit nothing, and submit the reference answer. An empty answer earned test credit on 34 of the 106 tasks I could run, and only 38 of 91 reference answers passed both the tests and the judge. Inspecting some of the traces for these cases surfaced structural issues in rubric design, task instruction, and verifier scoring. Benchmarks which rely on both judging and hard verifiers should share both scores to provide their readers with useful details for interpretability and reproducibility.
 
 ## AI disclosure
 
