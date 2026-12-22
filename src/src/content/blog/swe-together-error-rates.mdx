@@ -13,18 +13,20 @@ import Scroll from '../../components/swe-together/Scroll.astro';
 
 Earlier this year, my research work at Not Diamond involved auditing multi-turn benchmarks for coding agents. These benchmarks increase the realism of a coding task by mimicking user behavior mined from historical sessions, at the expense of introducing more opportunities for the assessed agent to earn passing grades unfairly.
 
-One of these benchmarks is [SWE-Together](https://togetherbench.com) (Wu et al, 2026), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning 25 open-source repositories. Its tasks are distilled from 11,260 recorded sessions between users and coding agents, drawn from four sources: SWE-chat (48 tasks), DataClaw (29), Pi-staging (23) and Hyperswitch (9). Each task pins a repository to a commit. After each agent turn, a simulated user (an LLM following a script derived from the original session) can stay silent, ask a question, redirect the agent or add requirements. The paper evaluates seven models through the opencode harness, with two runs per task; the public leaderboard now lists 23.
+One of these benchmarks is [SWE-Together](https://togetherbench.com) (Wu et al, 2026), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning 25 open-source repositories. Its tasks are distilled from over 11,000 recorded sessions between users and coding agents, taken from four sources: SWE-chat (48 tasks), DataClaw (29), Pi-staging (23) and Hyperswitch (9). Tasks pin a specific repository to a commit. After each agent turn, a simulated user (an LLM following a script derived from the original session) can stay silent, ask a question, redirect the agent or add requirements. The paper evaluates seven models through the opencode harness, with two runs per task; the public leaderboard now lists 23.
 
-This post details several of my findings from auditing the benchmark. Issues span across
+I recently audited this benchmark and discovered issues which span across
 1. reference answers, judging rubrics and deterministic tests,
-2. design of the simulated user's instructions, and
-3. task and environment design leading to unsolvable tasks
+2. task and environment design leading to unsolvable tasks, and
+3. design of the simulated user's instructions[^1]
+
+This post will focus on the first two groups of issues regarding task definition and verification. 
 
 In several instances, tasks and environments cannot be solved as constructed; one particular task actually seems to suggest answer leakage in training corpora for several open-weight LLMs.
 
 ## Verifying the verifiers
 
-SWE-Together leverages two types of evaluation methods when reviewing coding agent submissions: deterministic testing and agentic judging. The former measures patch correctness using in-environment tests, while the latter scores task correctness against a pre-built rubric of weighted goals. Judge scores are evaluated against a task threshold $\tau = 0.85$ across $pass@1$, $pass^2$ and stable solve rate (SSR):
+SWE-Together leverages two types of evaluation methods when reviewing coding agent submissions: deterministic testing and agentic judging. The former measures patch correctness using in-environment tests, while the latter scores task correctness against a pre-built rubric of weighted goals. Judge scores are evaluated against a task threshold $\tau = 0.85$ across $\mathrm{pass@1}$, $\mathrm{pass^2}$ and stable solve rate (SSR):
 
 $$
 \mathrm{SSR} = \frac{1}{N} \sum_{t=1}^{N} \mathbb{1}\left[ \bar{j}_t \ge \tau \right],
@@ -100,7 +102,7 @@ Below, you can see the distribution of reference answer scores plotted as a func
 
 ## Verifying `agent-swarm-task-4a881b`
 
-Here, I'll review `agent-swarm-task-4a881b` ([leaderboard link](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b))as an example of a task with uninformative correctness checks. Interestingly, the task also suffers from design issues which render it unsolvable in its current form.
+Here, I review `agent-swarm-task-4a881b` ([leaderboard link](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b))as an example of a task with uninformative correctness checks. Interestingly, the task also suffers from design issues which render it unsolvable in its current form.
 
 The task asks for one-time schedules:
 
@@ -236,7 +238,24 @@ The absence of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's en
 
 These four goals are worth 0.44 in total score. Notably, the public leaderboard shows only three trials (out of 46 total, across 23 models) achieving a score above $(1.0 - 0.44 = 0.56)$: two from Claude Opus 5.5, and one from GPT-6 Astra. None of the 23 benchmarked models have passed this task.
 
-## Unsolvable tasks and omitted information
+## Partial information leads to unsolvable tasks
+
+`agent-swarm-task-4a881b` is one of several tasks where withheld or partial information affects verifier outcomes. Another example is `gemini-voyager-task-64c72f`, but for the opposite reason: the task fails to provide the _judge_ with critical scoring information. This task's rubric includes two goals totaling 0.20 which depend on review of the agent's chat replies:
+
+(goal rubric excerpts for `gemini-voyager-task-64c72f`)
+
+Agent replies, however, are excluded from the judging environment. The judge only receives patches created by the agent. As a result, the score ceiling on this task is 0.80. It has been achieved by 27 of 45 public trials, and 13 models have achieved the score at least once. Officially, no model has passed this task. 
+
+There are three tasks taken from the Pi monorepo - `pi-mono-auto-90748a5d`, `pi-mono-auto-cad40af4` and `pi-mono-tool-execution-write-error` - which directly reference a GitHub pull request or issue in the first sentence of the task:
+
+(tabbed scroll viewer for each task's initial prompt)
+
+The latter of these has no agent submissions, indicating that the task is broken. The other two tasks, however, have one trial scored above $\tau=0.85$ across 90 total trials.
+- Task `90748a5d` suffers from the same issue as the Gemini task, where agent information does not persist to the judge. Its judging rubric goals awarding 0.25 to non-patch information provided by the agent which never make it to the judge. No trial score has exceeded 0.75 on this task.
+- Task `cad40af4` instructs the agent to update the project so that using the `\` character on the first line of a non-empty prompt does not open an autocomplete menu. Rubric goals totaling 0.5 check _other_ lines in the prompt, but this is not a stated requirement in the task. Outside of one perfect trial by Grok 4.7, none of the other trials have generated patches which score above 0.5.
+
+
+### agent draft
 
 I checked every file, link, plan and issue number in the 109 opening prompts and scripted user turns against each task's image. 32 tasks refer to something the agent cannot access, which I checked mechanically. In 26 of them, by my reading of each rubric, it bears on a goal with weight above zero. Ten tasks open with a link to a GitHub issue or pull request that the image's network block makes unreachable. Two desloppify tasks describe existing code that the image does not have.
 
@@ -260,81 +279,6 @@ A blocked reference does not stop models from passing, though. `pi-mono-auto-a4f
 
 ## [tbd] User simulation discussion
 
-# Outline
+## AI disclosure
 
-## Opening
-
-- **Claim:** two tasks can be passed by doing nothing, and about one answer key in four fails its own exam.
-- **Numbers:** agent-swarm-task-4a881b 1.0 and sd-scripts-reg-image-dedup 0.90 untouched; 22 of 93 references below 0.85.
-- **Exhibit:** none, or the funnel as a teaser.
-
-## What SWE-Together is
-
-- **Claim:** two graders, deterministic tests per task and an LLM judge scoring a weighted rubric; the leaderboard ranks by the judge at a flat 0.85; credit the authors for publishing trial-level scores.
-- **Numbers:** 109 tasks, 23 models, pass line 0.85.
-- **Exhibit:** small diagram of the two graders.
-
-## Method: known-answer tests
-
-- **Claim:** run a positive control (the reference) and a negative control (no changes) through upstream's own code at a pinned commit, with upstream's judge model.
-- **Numbers:** upstream e9ce8cf, Opus 4.6 judge, two judge passes, 93 references, 109 do-nothing runs.
-- **Exhibit:** callout box listing the departures from upstream.
-
-## False negatives: the answer key against the judge
-
-- **Claim:** the judge fails a quarter of the references and gives only 60% a perfect score.
-- **Numbers:** 60.2% perfect [50.1, 69.6]; 23.7% below 0.85 [16.2, 33.2]; 65 unmet goals: 17 core, 13 important, 32 secondary, 3 polish; 13 references miss a core goal; 2 references score 0 in both passes.
-- **Exhibit:** score distribution of references; one or two worked examples.
-
-## The answer key against the tests
-
-- **Claim:** fewer than half the references fully pass the tests shipped with their own task, and most of the lost score is the benchmark's fault, not the reference's; cover every way a reference misses 1.0.
-- **Numbers:** 41 of 91 at 1.0, 45.1% [35.2, 55.3]; 8 at 0. Of 93 references, 52 miss 1.0 and lose 28.6 points in total; 87% benchmark-side; fixing everything except the references would cut the loss from 28.6 to 3.8; none of it is from the Bun emulation issue.
-- **Exhibit:** same distribution chart, second series; stacked bar of lost points by cause with a per-task table filterable by cause. Source: https://claude.ai/artifact/DFms5BHzEV554ikn6tfrja
-
-| Cause | Points lost | Share | Tasks touched | What goes wrong |
-| --- | --- | --- | --- | --- |
-| Verifier bugs | 11.9 | 42% | 33 | Score arithmetic that caps below 1.0 in 19 tasks (double scaling to a 0.76 ceiling, weights summing under 1, gate IDs never written); test names that cannot match the runner's output (8 tasks); checks that cannot pass (11 tasks); six references pass every gate and still score under 1.0. |
-| Image and network | 5.8 | 20% | 11 | Image lacks a tool the tests call (hyperswitch-9430: 0 without python3, 1.0 with it); DNS seal blocks a host the tests need. |
-| Reference defects | 3.8 | 13% | 9 | Exported patch lost edits (3 tasks); session code wrong or unfinished (6 tasks); only qwen3-moe-gguf-dequant loses to the reference alone. |
-| Unstated requirements | 3.0 | 10% | 7 | |
-| Over-strict gates | 2.1 | 7% | 11 | |
-| test.sh not executable | 2.0 | 7% | 2 | Mode 100644; arr-monitor-add-processes-flag scores 1.0 as root. |
-
-## False positives: doing nothing
-
-- **Claim:** a third of tasks pay out on the tests for no work; state plainly that the judge gives 0 here by construction, so this is about the tests.
-- **Numbers:** 34 of 106 above 0, 32.1% [24.0, 41.5]; 7 at 0.5 or above; 2 at 0.85 or above.
-- **Exhibit:** strip plot of do-nothing scores.
-
-## The two graders disagree
-
-- **Claim:** on the same reference, judge and tests agree little better than chance; the judge agrees with itself, and less with another judge model.
-- **Numbers:** 2x2: 38, 31, 3, 19; kappa 0.29 against tests, 0.94 pass A against B, 0.69 Opus 4.6 against 5.5; 11 of 91 change side between judge models; 3 references flip between runs.
-- **Exhibit:** interactive 2x2 that lists the tasks in each cell.
-
-## The funnel
-
-- **Claim:** only 26 of 109 tasks have every signal agreeing.
-- **Numbers:** 109, 93 with a reference, 71 pass the judge twice, 38 also perfect on tests, 26 also 0 for doing nothing; 23.9% [16.8, 32.7].
-- **Exhibit:** the funnel, with filters the reader can toggle.
-
-## What this does to the leaderboard
-
-- **Claim:** with judge sensitivity near 0.76 on the answer key, observed pass rates understate true ones, and neighbors were never separable; present the correction as an illustration.
-- **Numbers:** Rogan-Gladen: observed divided by 0.76 when specificity is 1; flat 0.85 makes a secondary goal mandatory in 44 tasks, 14 pass only at 1.0, 17 pass with a core goal missed; 1 of 22 adjacent pairs separable.
-- **Exhibit:** calculator with sensitivity and specificity sliders over the public leaderboard.
-
-## Limits
-
-- **Claim:** the controls are extreme cases and not human grading; some reference failures are bad references (13% of the points lost on tests, across 9 tasks).
-- **Numbers:** n = 93, intervals about 9 points wide each side; local Docker in place of E2B; 38 images with a swapped Bun build; rates on untouched tasks: 16.1% and 34.3%.
-- **Exhibit:** short list.
-
-## What a benchmark should ship
-
-- **Claim:** four checks: the reference scores 1, doing nothing scores 0, judge repeatability is reported, and the two graders are reconciled per task.
-- **Numbers:** the 26 clean tasks as a starting subset.
-- **Exhibit:** link to the per-task table.
-
-[agent-4a881b]: https://togetherbench.com/task.html?id=agent-swarm-task-4a881b
+[^1]: I'll discuss issues with user simulation in a future post.
