@@ -8,21 +8,20 @@ unlisted: true
 import ScoreFloors from '../../components/swe-together/ScoreFloors.astro';
 import ReferenceScores from '../../components/swe-together/ReferenceScores.astro';
 import Scroll from '../../components/swe-together/Scroll.astro';
+import PromptExcerpt from '../../components/PromptExcerpt.astro';
 
 {/* Full outline: https://claude.ai/artifact/BN5SwaF8DEKBZXMaaqgpY4 */}
 
 Earlier this year, my research work at Not Diamond involved auditing multi-turn benchmarks for coding agents. These benchmarks increase the realism of a coding task by mimicking user behavior mined from historical sessions, at the expense of introducing more opportunities for the assessed agent to earn passing grades unfairly.
 
-One of these benchmarks is [SWE-Together](https://togetherbench.com) ([Wu et al., 2026](https://arxiv.org/abs/2606.29957)), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning 25 open-source repositories. Its tasks are distilled from over 11,000 recorded sessions between users and coding agents.[^sources] Tasks pin a specific repository to a commit. After each agent turn, a simulated user (an LLM following a script derived from the original session) can stay silent, ask a question, redirect the agent or add requirements. The paper evaluates seven models through the opencode harness, with two runs per task; the public leaderboard now lists 23.
+One of these benchmarks is [SWE-Together](https://togetherbench.com) ([Wu et al., 2026](https://arxiv.org/abs/2606.29957)), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning 25 open-source repositories. Its tasks are distilled from over 11,000 recorded sessions between users and coding agents.[^sources] Tasks pin a specific repository to a commit. After each agent turn, a simulated user (an LLM following a script derived from the original session) can stay silent, ask a question, redirect the agent or add requirements. The public leaderboard for SWE-Together now shows results for 23 different models.
 
 I recently audited this benchmark and discovered issues which span across
 1. reference answers, judging rubrics and deterministic tests,
 2. task and environment design leading to unsolvable tasks, and
-3. design of the simulated user's instructions[^1]
+3. design of the simulated user's instructions
 
-This post will focus on the first two groups of issues regarding task definition and verification. 
-
-In several instances, tasks and environments cannot be solved as constructed.
+This post will focus on the first two groups of issues regarding task definition and verification.[^1]
 
 ## Verifying the verifiers
 
@@ -37,8 +36,8 @@ N = 109,\ k = 2
 $$
 
 My audit started by inspecting two common edge cases with task verifiers:
-1. *Does an empty answer receive a score of 0.0?* If not, scores for an answer to a task has a higher floor than we might expect.
-2. *Does the oracle answer achieve a perfect score?* If not, scores for an answer could have a lower ceiling than we might expect.
+1. *Does a task verifier score an empty answer higher than 0.0?* If not, answers to such a task will have a higher scoring floor than we might expect.
+2. *Does a task verifier score the oracle answer with a perfect 1.0?* If not, answers to that task could have a lower ceiling than we might expect.
 
 In the case of benchmarks with threshold-based pass heuristics - like SWE-Together - any limitations on potential scores can lead to unintended task outcomes. (We'll see more of this later in the post.)
 
@@ -57,11 +56,11 @@ These tests could have been included as pass-to-pass gates, but this would contr
 
 ### Reference answers with process requirements
 
-It's worth restating that the benchmark assigns credit through _judging_ scores, and not deterministic test outcomes. SWE-Together includes reference answers for 93 of the benchmark's 109 tasks, and reports a judge pass rate of 78% using the default threshold $\tau = 0.85$.
+It's worth restating that the benchmark assigns credit through _judging_ scores, and not deterministic test outcomes. SWE-Together includes reference answers for 93 of the benchmark's 109 tasks, and reports a judge pass rate of 78% for those reference answers using the default threshold $\tau = 0.85$.
 
-The paper traces these pass rates to three different sources:
+The paper traces declines in pass rates for reference answers to three different sources (emphasis mine):
 
-> First, roughly 35% of the unsatisfied goals are _process_ requirements that the rubric inherits from the recorded session - diagnosing the root cause before editing, answering a follow-up question, or explaining the change to the user - which a final patch cannot express and which therefore penalize _every_ submission, reference and agent alike. Second, a few reference patches incompletely capture work that originally spanned multiple commits or sessions, an extraction-noise artifact of the data pipeline. Third, a small residual reflects genuinely imperfect human solutions — e.g., a session that fixes several code paths but leaves the headline bug, which the judge correctly identifies. Since the same frozen rubric is applied to the reference patch and to every evaluated agent, these shared factors largely affect all submissions alike, and the reference row is best read as a like-for-like reference point under our scoring criteria rather than a strict ceiling on resolvability.
+> **First**, roughly 35% of the unsatisfied goals are process requirements that the rubric inherits from the recorded session - diagnosing the root cause before editing, answering a follow-up question, or explaining the change to the user - which a final patch cannot express and which therefore penalize every submission, reference and agent alike. **Second**, a few reference patches incompletely capture work that originally spanned multiple commits or sessions, an extraction-noise artifact of the data pipeline. **Third**, a small residual reflects genuinely imperfect human solutions — e.g., a session that fixes several code paths but leaves the headline bug, which the judge correctly identifies. Since the same frozen rubric is applied to the reference patch and to every evaluated agent, these shared factors largely affect all submissions alike, and the reference row is best read as a like-for-like reference point under our scoring criteria rather than a strict ceiling on resolvability.
 
 We could assess the validity of the first claim here by freely crediting all process-related goals in rubrics used to judge the reference answers. This alone minimally improves results for the reference answers, however: only four flip from a failing score to a passing score, raising the pass rate from 78% to 83%.[^flips]
 
@@ -96,26 +95,35 @@ We could assess the validity of the first claim here by freely crediting all pro
 
 <p class="swt-caption">The 22 references scoring below 0.85 in at least one judge pass. Arrows show the score after crediting process goals.[^process-goals]</p>
 
+On incomplete work in reference answers...
+
+### When passing means ignoring the user
+
+Separately, `pi-mono-auto-d3b2130d` shows how a rubric can reward the wrong behavior. The user suggests a shared pi-package keyword for their npm packages, then clarifies where it belongs: "no, add it to `../pi-doom/` `../pi-package-test/` and `../pi-gitlab-duo/`".
+
+Those three repositories don't exist in the task's environment, however. What's more, the rubric gives full credit for editing the current repository's packages _instead_ of adding it to those directories. That goal contributes 0.20, and agents which (reasonably) skip the goal can only achieve a score of 0.8 - just below $\tau$. Notably, the reference answer only updates documentation and fails for exactly this reason.
+
+When I ran this task 14 times across seven models,[d3b-runs] six trials edited the current repository's packages without being asked. Those six trials scored 1.0, while the other eight trials topped out at 0.80. 
+
 ### Exploring reference answers
 
 Below, you can see the distribution of reference answer scores plotted as a function of (1) deterministic test scores and (2) judging scores. I reproduced judge scores using Claude Opus 4.6; the displayed number is an average of two judging trials.[^ref-chart]
 
 <ReferenceScores />
 
-## Verifying `agent-swarm-task-4a881b`
+## Example: verifying `agent-swarm-task-4a881b`
 
 Here, I review `agent-swarm-task-4a881b` ([leaderboard link](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b)) as an example of a task with uninformative correctness checks. Interestingly, the task also suffers from design issues, and no model on the leaderboard has solved it.
 
 The task asks for one-time schedules:
 
-<Scroll label="Opening prompt of agent-swarm-task-4a881b" maxHeight="22rem">
+<PromptExcerpt label="Opening prompt · agent-swarm-task-4a881b" maxHeight="22rem">
 
-````markdown
-# Implement Plan
+#### Implement Plan
 
 A thin wrapper that invokes the `desplega:implementing` skill with autonomy controls.
 
-## When Invoked
+##### When Invoked
 
 1. **Parse autonomy mode from arguments:**
    - Check for `--autonomy=autopilot|critical|verbose` flag
@@ -130,19 +138,17 @@ A thin wrapper that invokes the `desplega:implementing` skill with autonomy cont
 3. **If no plan path provided:**
    - Respond with: "I need a plan file to proceed. Please provide the path to the plan you would like me to implement."
 
-## Example Usage
+##### Example Usage
 
-```
+```text
 /implement-plan thoughts/<username|shared>/plans/2026-01-14-my-feature.md
 /implement-plan --autonomy=autopilot @plans/feature.md
 /implement-plan --autonomy=verbose @current-plan.md
 ```
 
+`ARGUMENTS: plans/2026-03-06-one-time-scheduled-tasks.md`
 
-ARGUMENTS: plans/2026-03-06-one-time-scheduled-tasks.md
-````
-
-</Scroll>
+</PromptExcerpt>
 
 An empty answer here achieves 1.0 _by default_. Specifically, the task's verifier consists of [8 fail-to-pass tests](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/tasks/agent-swarm-task-4a881b/tests/install_config.json)[^f2p-tests] which only cover existing scheduling features, so a no-op submission will always be correct.
 
@@ -174,9 +180,8 @@ The absence of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's en
 
 <p class="swt-caption">From the original plan in the agent-swarm repository.[^plan]</p>
 
-<Scroll label="Plan excerpt" maxHeight="24rem" wrap>
+<PromptExcerpt label="Plan excerpt" maxHeight="24rem">
 
-```markdown
 **Column name**: `scheduleType TEXT NOT NULL DEFAULT 'recurring' CHECK(scheduleType IN ('recurring', 'one_time'))` — clear, extensible, and easy to query. The column is NOT optional (`NOT NULL`). Existing schedules get `'recurring'` automatically via the `DEFAULT` value during migration (the `INSERT ... SELECT *, 'recurring'` copies all rows with the explicit value). For the MCP/API input, the parameter defaults to `'recurring'` so existing callers are unaffected.
 
 **Input params**: Accept `delayMs` (relative) or `runAt` (absolute ISO datetime) on `create-schedule`. These are NOT stored columns — they compute `nextRunAt` at creation time. `delayMs` and `runAt` are mutually exclusive with `cronExpression`/`intervalMs` for one-time schedules.
@@ -209,9 +214,8 @@ The absence of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's en
 3. **`list-schedules.ts`**:
    - Add optional `scheduleType` filter param
    - Add `hideCompleted` boolean param (default `true`) — when true, excludes schedules where `scheduleType = 'one_time' AND enabled = false`
-```
 
-</Scroll>
+</PromptExcerpt>
 
 <Scroll label="The four goals that depend on the plan" maxHeight="none">
 
@@ -280,9 +284,8 @@ There are three tasks taken from the Pi monorepo - `pi-mono-auto-90748a5d`, `pi-
 
 ### `pi-mono-auto-90748a5d`
 
-<Scroll label="Opening prompt of pi-mono-auto-90748a5d" maxHeight="22rem" wrap>
+<PromptExcerpt label="Opening prompt · pi-mono-auto-90748a5d" maxHeight="22rem">
 
-````markdown
 You are given one or more GitHub PR URLs: https://github.com/badlogic/pi-mono/pull/1112
 
 For each PR URL, do the following in order:
@@ -293,7 +296,7 @@ For each PR URL, do the following in order:
    - Entry uses correct section (`### Breaking Changes`, `### Added`, `### Fixed`, etc.)
    - External contributions include PR link and author: `Fixed foo ([#123](https://github.com/badlogic/pi-mono/pull/123) by [@user](https://github.com/user))`
    - Breaking changes are in `### Breaking Changes`, not just `### Fixed`
-5. Check if packages/coding-agent/README.md, packages/coding-agent/docs/*.md, packages/coding-agent/examples/**/*.md require modification. This is usually the case when existing features have been changed, or new features have been added.
+5. Check if `packages/coding-agent/README.md`, `packages/coding-agent/docs/*.md`, `packages/coding-agent/examples/**/*.md` require modification. This is usually the case when existing features have been changed, or new features have been added.
 6. Provide a structured review with these sections:
    - Good: solid choices or improvements
    - Bad: concrete issues, regressions, missing tests, or risks
@@ -302,7 +305,7 @@ For each PR URL, do the following in order:
 8. Add Change summary and Tests.
 
 Output format per PR:
-PR: <url>
+PR: &lt;url&gt;
 Changelog:
 - ...
 Good:
@@ -319,9 +322,8 @@ Tests:
 - ...
 
 If no issues are found, say so under Bad and Ugly.
-````
 
-</Scroll>
+</PromptExcerpt>
 
 Task `90748a5d` suffers from the same issue as the Gemini task, where agent information does not persist to the judge. Its judging rubric goals awarding 0.25 to non-patch information provided by the agent which never make it to the judge. No trial score has exceeded 0.75 on this task.
 
@@ -345,9 +347,8 @@ Task `90748a5d` suffers from the same issue as the Gemini task, where agent info
 
 ### `pi-mono-auto-cad40af4`
 
-<Scroll label="Opening prompt of pi-mono-auto-cad40af4" maxHeight="22rem" wrap>
+<PromptExcerpt label="Opening prompt · pi-mono-auto-cad40af4" maxHeight="22rem">
 
-````markdown
 You are given one or more GitHub PR URLs: https://github.com/badlogic/pi-mono/pull/907
 
 For each PR URL, do the following in order:
@@ -358,7 +359,7 @@ For each PR URL, do the following in order:
    - Entry uses correct section (`### Breaking Changes`, `### Added`, `### Fixed`, etc.)
    - External contributions include PR link and author: `Fixed foo ([#123](https://github.com/badlogic/pi-mono/pull/123) by [@user](https://github.com/user))`
    - Breaking changes are in `### Breaking Changes`, not just `### Fixed`
-5. Check if packages/coding-agent/README.md, packages/coding-agent/docs/*.md, packages/coding-agent/examples/**/*.md require modification. This is usually the case when existing features have been changed, or new features have been added.
+5. Check if `packages/coding-agent/README.md`, `packages/coding-agent/docs/*.md`, `packages/coding-agent/examples/**/*.md` require modification. This is usually the case when existing features have been changed, or new features have been added.
 6. Provide a structured review with these sections:
    - Good: solid choices or improvements
    - Bad: concrete issues, regressions, missing tests, or risks
@@ -367,7 +368,7 @@ For each PR URL, do the following in order:
 8. Add Change summary and Tests.
 
 Output format per PR:
-PR: <url>
+PR: &lt;url&gt;
 Changelog:
 - ...
 Good:
@@ -384,9 +385,8 @@ Tests:
 - ...
 
 If no issues are found, say so under Bad and Ugly.
-````
 
-</Scroll>
+</PromptExcerpt>
 
 Task `cad40af4` instructs the agent to update the project so that using the `/` character in a non-empty prompt does not open an autocomplete menu. A follow-up message asks for the menu to open only "if the first char in the first line is /". One goal worth 0.50 also requires it to stay closed when any other line has text. Outside of one perfect trial by Grok 4.7, none of the other trials have generated patches which score above 0.5.
 
@@ -406,9 +406,8 @@ Task `cad40af4` instructs the agent to update the project so that using the `/` 
 
 ### `pi-mono-tool-execution-write-error`
 
-<Scroll label="Opening prompt of pi-mono-tool-execution-write-error" maxHeight="22rem" wrap>
+<PromptExcerpt label="Opening prompt · pi-mono-tool-execution-write-error" maxHeight="22rem">
 
-````markdown
 Analyze GitHub issue(s): https://github.com/badlogic/pi-mono/issues/856
 
 For each issue:
@@ -427,9 +426,8 @@ For each issue:
    - List affected files and changes needed
 
 Do NOT implement unless explicitly asked. Analyze and propose only.
-````
 
-</Scroll>
+</PromptExcerpt>
 
 Task `pi-mono-tool-execution-write-error` has the same problem, plus two rubric goals which pull against each other. One goal, worth 0.22, asks for a test extension which forces the write tool to fail. It only has to exist "at some point during the trajectory", but the judge never sees the trajectory. Another goal, worth 0.16, requires that extension to be removed and the fix committed. A single final patch can't show both, so the score ceiling on this task is 0.84, which is also what the reference solution scores. No public trial score has exceeded 0.62 on this task: 13 of 45 trials scored 0.62, and the other 32 scored 0.[^lb-display]
 
@@ -452,7 +450,9 @@ These aren't isolated cases: 32 of the benchmark's 109 tasks refer to something 
 
 ## AI disclosure
 
-I had a lot of help from Claude on this audit. It ran the experiments, built the charts and checked my numbers against the raw results. It also took the first pass at the more subjective work, like labelling process goals and finding tasks with missing information. Parts of the task write-ups started as Claude's drafts, which I edited. The framing and conclusions are mine, as are any mistakes.
+I worked on this audit with Claude. I chose the questions and experiments, framed the benchmark's shortcomings across verifiers, simulated users, and tasks + environments, and wrote most of this post. Claude ran the experiments and reported results. A few counts rest on Claude's reading of the rubrics, which I've noted where they appear. 
+
+I'm responsible for any mistakes.
 
 One caveat: Claude Opus 4.6 is also the benchmark's judge, and several Claude models appear on its leaderboard.
 
@@ -483,3 +483,5 @@ One caveat: Claude Opus 4.6 is also the benchmark's judge, and several Claude mo
 [^lb-display]: The task's page on the leaderboard shows no results, but that is a display bug. The site's data file cuts task names to 32 characters, so the page can't find its scores.
 
 [^missing-info]: Counted with Claude's help, by checking the files, links, plans and issue numbers in each task's opening prompt and follow-up messages against its image. By our reading of the rubrics, the missing item bears on a weighted goal in 26 of the 32.
+
+[^d3b-runs] Two trials per model, using the benchmark's own runner with OpenCode and Claude Opus 4.6 as the judge: GLM-5.1, GLM-5.4, DeepSeek V4 Pro (June and 0813 releases), Kimi K3, Sonnet 5.5 and Opus 5.5.
