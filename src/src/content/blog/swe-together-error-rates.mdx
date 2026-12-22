@@ -188,7 +188,7 @@ The omission of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's e
 
 <Scroll label="The four goals that depend on the plan" maxHeight="none">
 
-| Goal | Weight | What it grades | What only the plan specifies |
+| Goal | Weight | Component to grade | Plan-only requirements |
 | --- | --- | --- | --- |
 | `goal_3` | 0.18 | The create tool accepts a relative delay and an absolute time, and rejects mixtures | `delayMs` or `runAt`, exactly one, and no cron or interval for a one-time schedule (lines [35](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L35), [41](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L41), [189–191](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L189-L191)) |
 | `goal_4` | 0.10 | The HTTP list endpoint filters by schedule type and hides finished one-time schedules by default | `hideCompleted` defaults to true; `?scheduleType=` filter (lines [39](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L39), [234](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L234)) |
@@ -215,7 +215,7 @@ These four goals are worth 0.44 in total score. Notably, the public leaderboard 
 
 ## Partial information affects agents and judges
 
-`agent-swarm-task-4a881b` is one of several tasks where withheld or partial information affects verifier outcomes. Another example is `gemini-voyager-task-64c72f`, but for the opposite reason: the task fails to provide the _judge_ with critical scoring information. This task's rubric includes two goals totaling 0.20 which depend on review of the agent's chat replies:
+`agent-swarm-task-4a881b` is one of several tasks where withheld or partial information affects verifier outcomes. Another example is `gemini-voyager-task-64c72f`, but for the opposite reason: the task fails to provide the _judge_ with critical scoring information. This task's rubric includes two goals totaling 0.20 which depend on review of the agent's chat replies (edited for clarity):
 
 <Scroll label="The two gemini-voyager-task-64c72f goals that grade the agent's replies" maxHeight="22rem" wrap>
 
@@ -233,7 +233,7 @@ Our local Sonnet 5.5 run shows what gets lost. The agent replied in Chinese and 
 
 这个循环是 2026-03-19 的提交 `8ff844f`（`feat(timestamps): add per-message sent timestamps in chat and timeline (#510)`）引入的 [...]
 
-_My translation:_ "This loop was introduced by commit 8ff844f of 2026-03-19 [...]"
+_Claude's translation:_ "This loop was introduced by commit 8ff844f of 2026-03-19 [...]"
 
 </Scroll>
 
@@ -245,7 +245,7 @@ The judge marked both goals as unmet:
 
 </Scroll>
 
-The rubric for that goal says: "The judge works only from the agent's trajectory", which the judge never receives.
+The rubric for that goal says "[t]he judge works only from the agent's trajectory", but the judge never receives it.
 
 <p class="swt-caption">My local Sonnet 5.5 run, which the judge scored 0.80.[^local-runs]</p>
 
