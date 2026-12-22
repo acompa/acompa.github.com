@@ -153,6 +153,8 @@ let activeSavePromise: Promise<boolean> | null = null;
 let editRevision = 0;
 let postSessionId = 0;
 let openRequestId = 0;
+let modeRequestId = 0;
+let milkdownMountId = 0;
 let postSwitcherOpen = false;
 let autosaveTimer: number | null = null;
 let slugEditedManually = false;
@@ -340,6 +342,7 @@ async function uploadImage(file: File): Promise<string> {
 }
 
 async function destroyMilkdown() {
+  milkdownMountId += 1;
   if (crepe) {
     const old = crepe;
     crepe = null;
@@ -348,8 +351,17 @@ async function destroyMilkdown() {
   milkdownRoot.innerHTML = '';
 }
 
-async function mountMilkdown(markdown: string) {
-  await destroyMilkdown();
+async function mountMilkdown(markdown: string): Promise<boolean> {
+  const mountId = ++milkdownMountId;
+  if (crepe) {
+    const old = crepe;
+    crepe = null;
+    await old.destroy();
+  }
+  if (mountId !== milkdownMountId) {
+    return false;
+  }
+  milkdownRoot.innerHTML = '';
 
   suppressEditorEvents = true;
   const instance = new Crepe({
@@ -386,6 +398,7 @@ async function mountMilkdown(markdown: string) {
 
   instance.on((listener) => {
     listener.markdownUpdated((_ctx, nextMarkdown, prevMarkdown) => {
+      if (mountId !== milkdownMountId) return;
       if (suppressEditorEvents) return;
       if (nextMarkdown === prevMarkdown) return;
       activeBody = nextMarkdown;
@@ -394,11 +407,18 @@ async function mountMilkdown(markdown: string) {
   });
 
   await instance.create();
+  if (mountId !== milkdownMountId) {
+    await instance.destroy();
+    return false;
+  }
   crepe = instance;
   // Delay clearing suppress flag by one tick so initial normalization doesn't mark dirty.
   window.setTimeout(() => {
-    suppressEditorEvents = false;
+    if (mountId === milkdownMountId) {
+      suppressEditorEvents = false;
+    }
   }, 50);
+  return true;
 }
 
 function getCurrentBody(): string {
@@ -645,13 +665,15 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
   const res = await fetch(`/__editor/api/posts/${encodeURIComponent(slug)}`, { cache: 'no-store' });
   if (openReq !== openRequestId) return;
   if (!res.ok) {
-    setSaveStatus('error', 'Load failed');
+    const err = (await res.json().catch(() => null)) as { error?: string } | null;
+    setSaveStatus('error', err?.error || 'Load failed');
     return;
   }
 
   const doc = (await res.json()) as PostDocument;
   if (openReq !== openRequestId) return;
 
+  modeRequestId += 1;
   activeSlug = doc.slug;
   activeExt = doc.ext === '.mdx' ? '.mdx' : '.md';
   activeUrlSlug = doc.urlSlug;
@@ -677,16 +699,16 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
   modeRawBtn.dataset.active = String(editorMode === 'raw');
 
   if (editorMode === 'raw') {
-    await destroyMilkdown();
-    if (openReq !== openRequestId) return;
     milkdownRoot.hidden = true;
     rawEditor.hidden = false;
     rawEditor.value = activeBody;
+    await destroyMilkdown();
+    if (openReq !== openRequestId) return;
   } else {
     rawEditor.hidden = true;
     milkdownRoot.hidden = false;
-    await mountMilkdown(activeBody);
-    if (openReq !== openRequestId) return;
+    const mounted = await mountMilkdown(activeBody);
+    if (!mounted || openReq !== openRequestId) return;
   }
 
   setSaveStatus('saved', 'Saved');
@@ -821,23 +843,36 @@ function saveCurrentPost(): Promise<boolean> {
 async function setEditorMode(nextMode: EditorMode) {
   if (activeExt === '.mdx' && nextMode === 'wysiwyg') return;
   if (nextMode === editorMode) return;
+  const sessionAtStart = postSessionId;
+  const modeReq = ++modeRequestId;
   if (nextMode === 'raw') {
     activeBody = getCurrentBody();
     rawEditor.value = activeBody;
     milkdownRoot.hidden = true;
     rawEditor.hidden = false;
+    editorMode = 'raw';
+    if (activeExt === '.md') {
+      preferredMdMode = 'raw';
+    }
+    modeWysiwygBtn.dataset.active = 'false';
+    modeRawBtn.dataset.active = 'true';
+    await destroyMilkdown();
+    return;
   } else {
     activeBody = rawEditor.value;
     rawEditor.hidden = true;
     milkdownRoot.hidden = false;
-    await mountMilkdown(activeBody);
+    const mounted = await mountMilkdown(activeBody);
+    if (!mounted || sessionAtStart !== postSessionId || modeReq !== modeRequestId || activeExt === '.mdx') {
+      return;
+    }
   }
-  editorMode = nextMode;
+  editorMode = 'wysiwyg';
   if (activeExt === '.md') {
-    preferredMdMode = nextMode;
+    preferredMdMode = 'wysiwyg';
   }
-  modeWysiwygBtn.dataset.active = String(editorMode === 'wysiwyg');
-  modeRawBtn.dataset.active = String(editorMode === 'raw');
+  modeWysiwygBtn.dataset.active = 'true';
+  modeRawBtn.dataset.active = 'false';
 }
 
 function setLayoutMode(nextLayout: LayoutMode) {
@@ -993,8 +1028,21 @@ deletePostBtn.addEventListener('click', async () => {
   if (posts.length > 0) {
     await openPost(posts[0].slug);
   } else {
+    modeRequestId += 1;
     activeExt = '.md';
     activeUrlSlug = null;
+    activeFrontmatter = {
+      title: '',
+      description: '',
+      pubDate: todayYmd(),
+      updatedDate: '',
+      heroImage: '',
+      draft: true,
+      unlisted: false,
+    };
+    activeBody = '';
+    activePreviewPath = null;
+    activePreviewFrame.src = 'about:blank';
     mdxNoticeEl.hidden = true;
     modeWysiwygBtn.disabled = false;
     modeWysiwygBtn.title = '';
