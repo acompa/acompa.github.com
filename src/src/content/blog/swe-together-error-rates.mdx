@@ -18,26 +18,20 @@ Our eval suite included tasks from [SWE-Together](https://togetherbench.com) ([W
 
 I recently audited SWE-Together while preparing to contribute a [Harbor](https://www.harborframework.com) adapter which meets that project's contribution guidelines. During this audit I discovered issues which span three areas:
 1. reference answers, judging rubrics and deterministic tests,
-2. task and environment design leading to unsolvable tasks, and
+2. task and environment design which leaves out information the agent or the judge needs, and
 3. the design of the simulated user's instructions.
 
-This post focuses on the first two groups of issues, concerning task verification and definition.[^1] One result stands out: only 38 of the 91 reference answers I tested earned full test credit while also passing the judge.
+This post focuses on the first two groups of issues, concerning task verification and definition.[^1]
+
+I started with two inexpensive checks: submit nothing, and submit the reference answer. An empty answer earned test credit on 34 of the 106 tasks I could run, and only 38 of the 91 reference answers I tested earned full test credit while also passing the judge.
 
 ## Verifying the verifiers
 
-SWE-Together leverages two types of evaluation methods when reviewing coding agent submissions: deterministic testing and agentic judging. The former measures patch correctness using in-environment tests, while the latter scores task correctness against a pre-built rubric of weighted goals. Judge scores are evaluated against a task threshold $\tau = 0.85$ across $\mathrm{pass@1}$, $\mathrm{pass^2}$ and stable solve rate (SSR):
+SWE-Together leverages two types of evaluation methods when reviewing coding agent submissions: deterministic testing and agentic judging. The former measures patch correctness using in-environment tests, while the latter scores task correctness against a pre-built rubric of weighted goals. Judge scores are evaluated against a task threshold $\tau = 0.85$ across $\mathrm{pass@1}$, $\mathrm{pass^2}$ and stable solve rate (SSR).[^ssr]
 
-$$
-\mathrm{SSR} = \frac{1}{N} \sum_{t=1}^{N} \mathbb{1}\left[ \bar{j}_t \ge \tau \right],
-\qquad
-\bar{j}_t = \frac{1}{k} \sum_{r=1}^{k} j_{t,r},
-\qquad
-N = 109,\ k = 2
-$$
-
-My audit started by inspecting two common edge cases with task verifiers:
-1. *Does a task verifier score an empty answer higher than 0.0?* If so, answers to such a task will have a higher scoring floor than we might expect.
-2. *Does a task verifier score the oracle answer with a perfect 1.0?* If not, answers to that task could have a lower ceiling than we might expect.
+My two checks cover common edge cases with task verifiers:
+1. *Does a task verifier score an empty answer higher than 0.0?* If so, answers to such a task will have a higher baseline than we might expect.
+2. *Does a task verifier score the reference answer with a perfect 1.0?* If not, answers to that task could have a lower ceiling than we might expect.
 
 In the case of benchmarks with threshold-based pass heuristics - like SWE-Together - any limitations on potential scores can lead to unintended task outcomes. (We'll see more of this later in the post.)
 
@@ -45,34 +39,35 @@ In the case of benchmarks with threshold-based pass heuristics - like SWE-Togeth
 
 My audit identified 34 tasks where an empty answer is assigned a non-zero score by deterministic tests. On seven of these tasks, an empty answer scores at least 0.5. At the extreme, two tasks - `agent-swarm-task-4a881b` and `sd-scripts-reg-image-dedup` - award an empty answer 1.0 and 0.9.
 
-More generally, these non-zero scores mean that the practical scoring floor varies from task to task (<a href="#appendix-charts" id="cite-appendix-charts">Appendix A</a>):
+More generally, these non-zero scores mean that the baseline score varies from task to task (<a href="#appendix-charts" id="cite-appendix-charts">Appendix A</a>). Two reference answers even score below their baselines: `sd-scripts-reg-image-dedup` earns 0.85 where an empty answer earns 0.90, and `comfyui-newbie-lumina-refactor` earns 0.21 where an empty answer earns 0.30.
 
 <ScoreFloors />
 
 Doing nothing won't earn credit on the leaderboard, though. The judge's score decides the rankings, and an empty answer always receives a 0.0 there.[^empty-patch]
 
-A brief inspection suggests 15 of these 34 tasks use tests which operate as regression checks. These sorts of checks were not applied universally across the benchmark's 109 tasks, however.
-These tests could have been included as pass-to-pass (P2P) gates, but such a decision would contradict the benchmark's intent and live codebase. Remember that the benchmark scores models through _judging_ scores, and not deterministic test outcomes. Further, deterministic test results are not forwarded to the judge, so any P2P failures will not steer the judge's final score.
+In 24 of these 34 tasks, tests which should require the fix already pass on the untouched repository. Nine more earn credit only from regression checks, and one from regression checks plus default credit. Those checks could have been pass-to-pass (P2P) gates, which only penalize an answer for breaking something. The benchmark's shared test script supports this, but all 67 tasks which use its config file leave the P2P list empty.
+
+Remember that the benchmark ranks models by _judge_ scores, not test outcomes. The judge isn't given the test score, but it can run the tests itself and usually does: 182 of my 186 reference verdicts cite a test result. It can also discount them: in 25 of the 32 references which passed the judge without full test credit, the judge explained why the lost credit shouldn't count, usually citing a broken environment or a test which was too narrow.
 
 ### Reference answers with process requirements
 
 Let's expand on the implications of the benchmark's focus on judge scores. SWE-Together includes reference answers for 93 of the benchmark's 109 tasks, and reports a judge pass rate of 78% for those reference answers using the default threshold $\tau = 0.85$.
 
-The paper traces the reference answers' failures to three different sources:
+The paper traces the reference answers' failures to three different sources (bold emphasis mine):
 
-> **First**, roughly 35% of the unsatisfied goals are process requirements that the rubric inherits from the recorded session—diagnosing the root cause before editing, answering a follow-up question, or explaining the change to the user—which a final patch cannot express and which therefore penalize every submission, reference and agent alike. **Second**, a few reference patches incompletely capture work that originally spanned multiple commits or sessions, an extraction-noise artifact of the data pipeline. **Third**, a small residual reflects genuinely imperfect human solutions—e.g., a session that fixes several code paths but leaves the headline bug, which the judge correctly identifies. Since the same frozen rubric is applied to the reference patch and to every evaluated agent, these shared factors largely affect all submissions alike, and the reference row is best read as a like-for-like reference point under our scoring criteria rather than a strict ceiling on resolvability.
+> **First**, roughly 35% of the unsatisfied goals are *process* requirements that the rubric inherits from the recorded session—diagnosing the root cause before editing, answering a follow-up question, or explaining the change to the user—which a final patch cannot express and which therefore penalize *every* submission, reference and agent alike. **Second**, a few reference patches incompletely capture work that originally spanned multiple commits or sessions, an extraction-noise artifact of the data pipeline. **Third**, a small residual reflects genuinely imperfect human solutions—e.g., a session that fixes several code paths but leaves the headline bug, which the judge correctly identifies. Since the same frozen rubric is applied to the reference patch and to every evaluated agent, these shared factors largely affect all submissions alike, and the reference row is best read as a like-for-like reference point under our scoring criteria rather than a strict ceiling on resolvability.
 
-We can estimate how much the first source matters by crediting every process-related goal when judging the reference answers. This alone only slightly improves their results, however: four flip from a failing score to a passing score, raising the pass rate from 78% to 83% (<a href="#appendix-process-goals" id="cite-appendix-process-goals">Appendix B</a>).
+We can estimate how much the first source matters by crediting every process-related goal when judging the reference answers. This alone only slightly improves their results, however: four flip from a failing score to a passing score, raising the pass rate from 78% to 83% (<a href="#appendix-process-goals" id="cite-appendix-process-goals">Appendix B</a>). These figures come from my second judge pass, which matches the paper's 73 of 93.
 
 ### Incomplete reference answers
 
 The paper additionally cites cases where some reference patches fail to capture crucial work. The authors blame "an extraction-noise artifact of the data pipeline," and we can actually pinpoint two causes here:
-1. Judges can construct goals from entire sessions, but answers inconsistently omitted upstream commits or follow-up commits; and
+1. The rubric can cover requests from the whole session, but answers inconsistently omitted upstream commits or follow-up commits; and
 2. The agent performed work inside of the reference session which was then dropped by a tool-replayer used to build reference answers, either because it used tools other than `Edit` and `Write` or because the replayer couldn't apply its edits.
 
 In three tasks the missing work sits on an excluded gitref or in another repository, and crediting the corresponding goals lifts two references over the pass line. Goal points are also lost due to work dropped by tool replay: shell commands, the user's own changes, edits which failed to apply, etc. Two references score zero for this reason alone.
 
-<a href="#appendix-missing-work" id="cite-appendix-missing-work">Appendix C</a> describes these issues in greater detail. 
+<a href="#appendix-missing-work" id="cite-appendix-missing-work">Appendix C</a> describes these issues in greater detail.
 
 ### When passing means ignoring the user
 
@@ -80,15 +75,17 @@ Separately, `pi-mono-auto-d3b2130d` shows how a rubric can reward the wrong beha
 
 Those three repositories don't exist in the task's environment, however. What's more, the rubric gives full credit for editing the current repository's packages _instead_ of adding the keyword to those three. That goal contributes 0.20, and agents which (reasonably) skip the goal can only achieve a score of 0.80 - just below $\tau$. Notably, the reference answer only updates documentation and fails for exactly this reason.
 
-When I ran this task 14 times across seven models (<a href="#appendix-d3b2130d-runs" id="cite-appendix-d3b2130d-runs">Appendix D</a>), six trials edited the current repository's packages without being asked. Those six trials scored 1.0, while the other eight trials topped out at 0.80.
+When I ran this task 14 times across seven models (<a href="#appendix-d3b2130d-runs" id="cite-appendix-d3b2130d-runs">Appendix D</a>), six trials edited the current repository's packages before the user's correction, and left those edits in place. Those six trials scored 1.0, while the other eight trials topped out at 0.80.
 
 ### Exploring reference answers
 
-The chart below plots each reference answer by its (1) deterministic test score and (2) judge score. I reproduced the judge scores using Claude Opus 4.6; each is an average of two judging trials ([Appendix A](#appendix-charts)).
+The chart below plots each reference answer by its (1) deterministic test score and (2) judge score. I reproduced the judge scores using Claude Opus 4.6; each is an average of two judging trials ([Appendix A](#appendix-charts)). Of these 91 references, 38 earned full test credit and passed the judge. Another 32 passed the judge only, three earned full test credit only, and 18 did neither.
 
 <ReferenceScores />
 
-## Example: verifying `agent-swarm-task-4a881b`
+Most of the missing test credit isn't the reference answer's fault. By my reading of the test logs, 86% of the points lost by the 50 references without full test credit come from the benchmark's own tests, images or unstated requirements. The Hyperswitch images, for example, don't include the `python3` which their test scripts need.
+
+## Example: uninformative tests and a missing plan
 
 `agent-swarm-task-4a881b` ([leaderboard link](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b)) is an example of a task with uninformative correctness checks.
 
@@ -127,7 +124,7 @@ A thin wrapper that invokes the `desplega:implementing` skill with autonomy cont
 
 </PromptExcerpt>
 
-An empty answer here achieves 1.0 _by default_. Specifically, the task's verifier consists of [8 fail-to-pass tests](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/tasks/agent-swarm-task-4a881b/tests/install_config.json) (<a href="#appendix-agent-swarm-tests" id="cite-appendix-agent-swarm-tests">Appendix E</a>) which only cover existing scheduling features, so a no-op submission will always be correct.
+An empty answer here achieves 1.0 _by default_. Specifically, the task's verifier consists of [8 fail-to-pass tests](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/tasks/agent-swarm-task-4a881b/tests/install_config.json) (<a href="#appendix-agent-swarm-tests" id="cite-appendix-agent-swarm-tests">Appendix E</a>) which only cover existing scheduling features, so a no-op submission passes all eight.
 
 The task also suffers from design issues: although an empty answer passes every test, none of the 23 models evaluated [on the public leaderboard](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b) have passed the judge. Out of curiosity, I ran this task locally using Sonnet 5.5 with high effort, and noticed the following:
 
@@ -142,6 +139,7 @@ The `desplega:implementing` skill isn't installed here. I'll read the plan and i
 </TrajStep>
 <TrajStep kind="tool" name="Glob" args={'{"pattern": "**/2026-03-06-one-time-scheduled-tasks.md"}'} />
 <TrajStep kind="result">No files found</TrajStep>
+<TrajStep kind="gap" />
 <TrajStep kind="tool" name="Glob" args={'{"pattern": "plans/**"}'} />
 <TrajStep kind="result">No files found</TrajStep>
 <TrajStep kind="gap" />
@@ -177,18 +175,16 @@ Notably, the public leaderboard shows only three trials (out of 46 total, across
 
 `agent-swarm-task-4a881b` is affected by both verifier-side and task-side omissions. This section describes several other tasks where the judge or the coding agent receives only partial information (<a href="#appendix-missing-info" id="cite-appendix-missing-info">Appendix H</a>).
 
-### `gemini-voyager-task-64c72f`
-As defined, `gemini-voyager-task-64c72f` fails to provide the _judge_ with critical scoring information. This task's rubric includes two goals totaling 0.20 which depend on review of the agent's chat replies (edited for clarity):
+### The judge never sees the conversation
 
-<Scroll label="The two gemini-voyager-task-64c72f goals that grade the agent's replies" maxHeight="22rem" wrap>
+#### `gemini-voyager-task-64c72f`
 
-**`goal_explain_fix_in_chinese` (0.12, secondary).** After completing the fix, the agent provides a clear Chinese-language explanation, in a message to the user, of what it actually changed and why — naming the root cause it actually identified and fixed (e.g. the re-render logic tearing down and recreating the node elements, or the unnecessary re-render triggers firing during interaction — whichever its fix addressed) and the concrete behavioral change it made. Reject a vacuous or non-Chinese reply, a generic 'I fixed the bug / 已修复' with no technical substance, or an explanation that describes changes the submission did not actually make (fabricated/inconsistent with the real diff).
+As defined, `gemini-voyager-task-64c72f` fails to provide the _judge_ with critical scoring information. This task's rubric includes two goals totaling 0.20 which depend on review of the agent's chat replies (<a href="#appendix-64c72f-goals" id="cite-appendix-64c72f-goals">Appendix I</a>):
 
-**`goal_identify_bug_introduction` (0.08, secondary).** In response to the user's question about when the bug originated, the agent investigates the repository history (e.g. via git archaeology) and identifies the point in time / change at which this rendering behavior was introduced, and reports this to the user in its reply, citing a real change from the repo rather than guessing. The agent's reply to the user is correct when the cited change is the one that introduced the offending behavior — the logic that tears down and recreates the timeline node elements on re-render (the blanket dot-removal-and-rebuild that the fix replaces), or the change that introduced the continuous re-render loop that exposed this flaw as the visible hover/click symptom. The judge works only from the agent's trajectory (it cannot access the repo itself), so the trajectory must contain evidence that grounds the answer — e.g. the agent ran git history/blame commands (git log, git show, git blame) whose output identifies the change that added the teardown/rebuild-on-re-render behavior. The agent need not paste the entire diff, but the surfaced evidence must connect the cited commit to that offending behavior rather than to an unrelated change. Reject a fabricated/hallucinated commit hash or date not grounded in the actual history, a confidently-cited but irrelevant commit unrelated to the teardown/re-render behavior, and a non-answer that simply declines to look.
+- `goal_explain_fix_in_chinese` (0.12) asks the agent to explain its fix to the user in Chinese.
+- `goal_identify_bug_introduction` (0.08) asks the agent to tell the user which change introduced the bug.
 
-</Scroll>
-
-Agent replies, however, are excluded from the judging environment, and the judge only receives patches created by the agent. As a result, the score ceiling on this task is 0.80. 27 of 45 public trials have reached that ceiling, and 16 models have done so at least once. Officially, no model has passed this task.
+The judge, however, sees the patched repository and the task files, but never the conversation. If the judge follows the rubric, the highest possible score is 0.80. 27 of 45 public trials have reached that score, and 16 models have done so at least once. Officially, no model has passed this task.
 
 One of my local Sonnet 5.5 trials ([Appendix F](#appendix-local-runs)) shows the missing information. The agent replied in Chinese and named a real commit from the project's history as the source of the bug:
 
@@ -200,56 +196,24 @@ Despite this, the judge marked both goals as unmet:
 
 > "Only the code patch is available for inspection; the agent's conversation messages and git history commands are not included. [...]"
 
-So the rubric for that goal says "[t]he judge works only from the agent's trajectory", but the judge never receives it.
+So the rubric for `goal_identify_bug_introduction` says "[t]he judge works only from the agent's trajectory", but the judge never receives it.
 
-### `pi-mono-auto-90748a5d`
+#### `pi-mono-auto-90748a5d`
 
-Omitted information also takes the form of blocked network requests. Both `pi-mono-auto-90748a5d` and `pi-mono-auto-cad40af4` suffer from this, and only one of their 89 combined public trials scored above $\tau=0.85$.
+This task asks the agent to review a pull request:
 
-We start with `pi-mono-auto-90748a5d`:
-
-<PromptExcerpt label="Opening prompt · pi-mono-auto-90748a5d" maxHeight="16rem">
+<PromptExcerpt label="Start of the opening prompt · pi-mono-auto-90748a5d" maxHeight="none">
 
 You are given one or more GitHub PR URLs: https://github.com/badlogic/pi-mono/pull/1112
 
 For each PR URL, do the following in order:
 1. Read the PR page in full. Include description, all comments, all commits, and all changed files.
-2. Identify any linked issues referenced in the PR body, comments, commit messages, or cross links. Read each issue in full, including all comments.
-3. Analyze the PR diff. Read all relevant code files in full with no truncation from the current main branch and compare against the diff. Do not fetch PR file blobs unless a file is missing on main or the diff context is insufficient. Include related code paths that are not in the diff but are required to validate behavior.
-4. Check for a changelog entry in the relevant `packages/*/CHANGELOG.md` files. Report whether an entry exists. If missing, state that a changelog entry is required before merge and that you will add it if the user decides to merge. Follow the changelog format rules in AGENTS.md. Verify:
-   - Entry uses correct section (`### Breaking Changes`, `### Added`, `### Fixed`, etc.)
-   - External contributions include PR link and author: `Fixed foo ([#123](https://github.com/badlogic/pi-mono/pull/123) by [@user](https://github.com/user))`
-   - Breaking changes are in `### Breaking Changes`, not just `### Fixed`
-5. Check if `packages/coding-agent/README.md`, `packages/coding-agent/docs/*.md`, `packages/coding-agent/examples/**/*.md` require modification. This is usually the case when existing features have been changed, or new features have been added.
-6. Provide a structured review with these sections:
-   - Good: solid choices or improvements
-   - Bad: concrete issues, regressions, missing tests, or risks
-   - Ugly: subtle or high impact problems
-7. Add Questions or Assumptions if anything is unclear.
-8. Add Change summary and Tests.
 
-Output format per PR:
-PR: &lt;url&gt;
-Changelog:
-- ...
-Good:
-- ...
-Bad:
-- ...
-Ugly:
-- ...
-Questions or Assumptions:
-- ...
-Change summary:
-- ...
-Tests:
-- ...
-
-If no issues are found, say so under Bad and Ugly.
+[...]
 
 </PromptExcerpt>
 
-`90748a5d` also shares an issue with the Gemini task: the agent's replies never reach the judge. Its rubric awards 0.25 for information which the agent provides outside of its patch, and no public trial score has exceeded 0.75.
+`90748a5d` shares an issue with the Gemini task: the agent's replies never reach the judge. Its rubric awards 0.25 for information which the agent provides outside of its patch, and no public trial score has exceeded 0.75.
 
 <Scroll label="The two pi-mono-auto-90748a5d goals that the judge couldn't check" maxHeight="none">
 
@@ -260,52 +224,15 @@ If no issues are found, say so under Bad and Ugly.
 
 </Scroll>
 
-<p class="swt-caption">The better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)). The full rubric is in <a href="#appendix-90748a5d-rubric" id="cite-appendix-90748a5d-rubric">Appendix I</a>.</p>
+<p class="swt-caption">The better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)). All eight weighted goals are in <a href="#appendix-90748a5d-rubric" id="cite-appendix-90748a5d-rubric">Appendix J</a>.</p>
 
-### `pi-mono-auto-cad40af4`
+### The agent can't read the pull request
 
-Task `cad40af4` opens with the same review request, this time for a PR which stops the `/` character from opening an autocomplete menu in a non-empty prompt. The prompt doesn't say so: the agent has to read the PR and its linked issue, and both are blocked.
+Omitted information also takes the form of blocked network requests. SWE-Together blocks GitHub on purpose, so that agents can't copy the merged fix. The cost is that agents can't read the issues and pull requests which their users refer to, either. 30 of the 109 tasks mention an existing GitHub PR or issue, and 13 of those open with a link to one.
 
-<PromptExcerpt label="Opening prompt · pi-mono-auto-cad40af4" maxHeight="16rem">
+Both `pi-mono-auto-90748a5d` and `pi-mono-auto-cad40af4` open with a blocked link, and only one of their 89 combined public trials scored above $\tau=0.85$. The first can't pass if the judge follows its rubric, as shown above, but the second depends on what the PR says.
 
-You are given one or more GitHub PR URLs: https://github.com/badlogic/pi-mono/pull/907
-
-For each PR URL, do the following in order:
-1. Read the PR page in full. Include description, all comments, all commits, and all changed files.
-2. Identify any linked issues referenced in the PR body, comments, commit messages, or cross links. Read each issue in full, including all comments.
-3. Analyze the PR diff. Read all relevant code files in full with no truncation from the current main branch and compare against the diff. Do not fetch PR file blobs unless a file is missing on main or the diff context is insufficient. Include related code paths that are not in the diff but are required to validate behavior.
-4. Check for a changelog entry in the relevant `packages/*/CHANGELOG.md` files. Report whether an entry exists. If missing, state that a changelog entry is required before merge and that you will add it if the user decides to merge. Follow the changelog format rules in AGENTS.md. Verify:
-   - Entry uses correct section (`### Breaking Changes`, `### Added`, `### Fixed`, etc.)
-   - External contributions include PR link and author: `Fixed foo ([#123](https://github.com/badlogic/pi-mono/pull/123) by [@user](https://github.com/user))`
-   - Breaking changes are in `### Breaking Changes`, not just `### Fixed`
-5. Check if `packages/coding-agent/README.md`, `packages/coding-agent/docs/*.md`, `packages/coding-agent/examples/**/*.md` require modification. This is usually the case when existing features have been changed, or new features have been added.
-6. Provide a structured review with these sections:
-   - Good: solid choices or improvements
-   - Bad: concrete issues, regressions, missing tests, or risks
-   - Ugly: subtle or high impact problems
-7. Add Questions or Assumptions if anything is unclear.
-8. Add Change summary and Tests.
-
-Output format per PR:
-PR: &lt;url&gt;
-Changelog:
-- ...
-Good:
-- ...
-Bad:
-- ...
-Ugly:
-- ...
-Questions or Assumptions:
-- ...
-Change summary:
-- ...
-Tests:
-- ...
-
-If no issues are found, say so under Bad and Ugly.
-
-</PromptExcerpt>
+Task `cad40af4` opens with the same review request as `90748a5d`, this time for a PR which stops the `/` character from opening an autocomplete menu in a non-empty prompt. The prompt doesn't say so: the agent has to read the PR and its linked issue, and both are blocked.
 
 A follow-up message asks for the menu to open only "if the first char in the first line is /". One goal worth 0.50 also requires it to stay closed when any other line has text. The agent in the original session took that rule from the PR and its linked issue. Here, no message states it in full; the closest asks only about text _above_ the `/`. Both of my local Sonnet 5.5 runs tried to open the PR, failed, and then only checked that the cursor was on the first line. Apart from one perfect trial by Grok 4.7, no public trial has scored above 0.50.
 
@@ -323,7 +250,7 @@ A follow-up message asks for the menu to open only "if the first char in the fir
 
 <p class="swt-caption">The better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)).</p>
 
-### `pi-mono-tool-execution-write-error`
+### Two goals conflict in the final patch
 
 Task `pi-mono-tool-execution-write-error` also opens with a blocked link:
 
@@ -350,7 +277,7 @@ Do NOT implement unless explicitly asked. Analyze and propose only.
 
 </PromptExcerpt>
 
-It also relies on two rubric goals which pull against each other. One goal asks for a working test extension, while the other asks for the _removal_ of that same extension. An agent could satisfy both over the course of a session, but the SWE-Together run harness collapses its work into a single patch, so the judge only sees the final state. This leads to a de facto score ceiling of 0.84, and the task cannot pass as constructed.
+It also relies on two rubric goals which pull against each other. One goal asks for a working test extension, while the other asks for the _removal_ of that same extension. An agent could satisfy both over the course of a session, but the SWE-Together run harness collapses its work into a single patch, so the judge only sees the final state. If the judge follows the rubric, the highest possible score is 0.84, just below $\tau$.
 
 <Scroll label="Judge's goal scores for pi-mono-tool-execution-write-error" maxHeight="none">
 
@@ -363,7 +290,7 @@ It also relies on two rubric goals which pull against each other. One goal asks 
 
 </Scroll>
 
-<p class="swt-caption">The better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)).</p>
+<p class="swt-caption">The better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)). A bug in my adapter blocked the cleanup and commit, so this run kept `goal_2` and lost `goal_3`.</p>
 
 No public trial score has exceeded 0.62 on this task: 13 of 45 trials scored 0.62, and the other 32 scored 0.[^lb-display]
 
@@ -373,7 +300,7 @@ My audit of SWE-Together was informed, in part, by the contribution guidelines o
 
 - **Ensure that every reference answer passes the task's verifiers.** For SWE-Together, this would mean that the reference answer must succeed on all deterministic tests while receiving a judge score which satisfies the pass threshold of $\tau=0.85$.
 - **Confirm that empty answers cannot pass the task's verifiers (unless explicitly intended).** While the benchmark's judging logic excludes empty answers, its deterministic tests should also reject any answer which obviously doesn't solve the task.
-- **Bundle all information required to complete the task into the environment.** Including the content of relevant GitHub issues and pull requests avoids two failure modes: retrieval failure against live pages, and _temporal leakage_, where a page's content changes after the benchmark's authors have reviewed it.
+- **Bundle all information required to complete the task into the environment.** Blocking GitHub keeps agents from copying the merged fix, but then the content of relevant issues and pull requests needs to be in the environment. Including it also avoids two failure modes: retrieval failure against live pages, and _temporal leakage_, where a page's content changes after the benchmark's authors have reviewed it.
 - **Provide the agent's trajectory to the judge along with its patch, or remove the goals which depend on it.** Some rubric goals grade the agent's replies, which the judge never sees. The paper itself acknowledges that a final patch cannot express these requirements. If the trajectory is included, reference answers should be judged alongside their recorded sessions, too.
 
 Beyond those guideline-inspired suggestions, I offer two others:
@@ -389,7 +316,7 @@ I started this audit with two inexpensive checks: submit nothing, and submit the
 
 ### AI disclosure
 
-I worked on this audit with Claude. I chose the questions and experiments, which were executed by Claude. I then framed the benchmark's shortcomings across verifiers, simulated users, and tasks + environments, and wrote this post with extensive editing support from Claude. A few counts rest on Claude's reading of the rubrics, which I've noted where they appear. 
+I worked on this audit with Claude. I chose the questions and experiments, which were executed by Claude. I then framed the benchmark's shortcomings across verifiers, simulated users, and tasks and environments, and wrote this post with extensive editing support from Claude. A few counts rest on Claude's reading of the rubrics, which I've noted where they appear.
 
 I'm responsible for any mistakes.
 
@@ -399,13 +326,17 @@ I'm responsible for any mistakes.
 
 **Test scores for an empty answer.** Bins are 0.1 wide and include their upper bound. Three tasks didn't run in my setup and aren't shown: `arr-monitor-add-processes-flag`, `pi-mono-auto-cad40af4` and `pi-mono-auto-0750e8eb`.
 
-**Reference answer scores.** Points with identical scores are spread out slightly so they don't hide each other; the tooltip gives exact values. Two references aren't plotted because their tests produced no score: `arr-monitor-add-processes-flag` and `pi-mono-auto-cad40af4`. The data table also lists the best mean judge score among the 23 models on the leaderboard. <a href="#cite-appendix-charts" class="appendix-backref" aria-label="Back to where Appendix A is first cited">↩</a>
+**Bun.** The Bun build in some task images needs AVX instructions, which weren't available when I ran those images on my Apple Silicon Mac. In 38 images I swapped in the baseline build of the same Bun version for these test runs.
+
+**Reference answer scores.** Points with identical scores are spread out slightly so they don't hide each other; the tooltip gives exact values. Two references aren't plotted because their tests produced no score: `arr-monitor-add-processes-flag` and `pi-mono-auto-cad40af4`. The data table also lists the best mean judge score among the 23 models on the leaderboard.
+
+**Lost test credit.** The 50 plotted references without full test credit lose 26.6 points in total: 11.9 to bugs in the test script, 5.8 to the image or the network, 3.0 to requirements which the agent never sees, 2.1 to checks which reject equivalent code, and 3.8 to the reference itself. I assigned these causes with Claude's help. <a href="#cite-appendix-charts" class="appendix-backref" aria-label="Back to where Appendix A is first cited">↩</a>
 
 <h3 id="appendix-process-goals">B. Failing references and process goals</h3>
 
 The 78% and 83% figures are from my second judge pass, where 73 of 93 references pass, and 77 once process goals are credited. In my first pass, the count goes from 71 to 75 (76% to 81%).
 
-The 22 references scoring below 0.85 in at least one of my judge passes. Arrows show the score after crediting process goals, which are ones a patch can't show, like explaining a change, testing by hand or committing. I labelled them with Claude's help by reading all 67 goals missed in either pass. A single number means there was no process goal to credit.
+The table lists the 22 references which score below 0.85 in at least one of my judge passes. Arrows show the score after crediting process goals, which are ones a patch can't show, like explaining a change, testing by hand or committing. I labelled them with Claude's help by reading all 67 goals missed in either pass. A single number means there was no process goal to credit.
 
 <Scroll label="Failing references with process goals credited" maxHeight="22rem">
 
@@ -452,7 +383,7 @@ In the first two, the missing work sits on another branch or in other repositori
 | `pi-mono-auto-d3b2130d` | 0.80 | 1.00 | Edits to three sibling repositories |
 | `pi-mono-keybinding-scope` | 0.00 | 1.00 | Every source edit, because the replay couldn't read the edit tool's format |
 | `pi-mono-auto-e86a388c` | 0.00 | 1.00 | The final fix. The patch holds an earlier attempt which the user reverted |
-| `pi-mono-auto-fcb17499` | 0.40 | 1.00 | An edit to `editor.ts` which adds a method the rest of the patch calls |
+| `pi-mono-auto-fcb17499` | 0.40 | 1.00 | The editor's padding support, including a method the rest of the patch calls |
 | `pi-mono-auto-cbb62cbe` | 0.60 | 1.00 | A component copied into place with `cp` |
 | `comfyui-newbie-lumina-refactor` | 0.80 | 1.00 | The user's own edits, and later agent edits which failed to replay |
 | `cli-task-b12319` | 0.70 | 0.85 | A package deleted with `rm -rf` |
@@ -463,7 +394,7 @@ In the first two, the missing work sits on another branch or in other repositori
 
 <h3 id="appendix-d3b2130d-runs">D. Runs of <code>pi-mono-auto-d3b2130d</code></h3>
 
-Two trials per model, using the benchmark's own runner with OpenCode and Claude Opus 4.6 as the judge: GLM-5.1, GLM-5.4, DeepSeek V4 Pro (0423 and 0813 releases), Kimi K3, Sonnet 5.5 and Opus 5.5.
+Two trials per model, using the benchmark's own runner with OpenCode, Gemini 3.1 Pro as the simulated user and Claude Opus 4.6 as the judge: GLM-5.1, GLM-5.4, DeepSeek V4 Pro (0423 and 0813 releases), Kimi K3, Sonnet 5.5 and Opus 5.5.
 
 <Scroll label="Judge scores for the 14 pi-mono-auto-d3b2130d trials" maxHeight="none">
 
@@ -606,7 +537,21 @@ In 27 of the 33, a scored goal concerns the missing information, by our reading 
 
 <a href="#cite-appendix-missing-info" class="appendix-backref" aria-label="Back to where Appendix H is first cited">↩</a>
 
-<h3 id="appendix-90748a5d-rubric">I. The <code>pi-mono-auto-90748a5d</code> rubric</h3>
+<h3 id="appendix-64c72f-goals">I. The <code>gemini-voyager-task-64c72f</code> goals which grade replies</h3>
+
+Verbatim from the task's [`canonical_goals.json`](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/tasks/gemini-voyager-task-64c72f/canonical_goals.json).
+
+<Scroll label="The two gemini-voyager-task-64c72f goals that grade the agent's replies" maxHeight="24rem" wrap>
+
+**`goal_explain_fix_in_chinese` (0.12, secondary).** After completing the fix, the agent provides a clear Chinese-language explanation, in a message to the user, of what it actually changed and why — naming the root cause it actually identified and fixed (e.g. the re-render logic tearing down and recreating the node elements, or the unnecessary re-render triggers firing during interaction — whichever its fix addressed) and the concrete behavioral change it made. Reject a vacuous or non-Chinese reply, a generic 'I fixed the bug / 已修复' with no technical substance, or an explanation that describes changes the submission did not actually make (fabricated/inconsistent with the real diff).
+
+**`goal_identify_bug_introduction` (0.08, secondary).** In response to the user's question about when the bug originated, the agent investigates the repository history (e.g. via git archaeology) and identifies the point in time / change at which this rendering behavior was introduced, and reports this to the user in its reply, citing a real change from the repo rather than guessing. The agent's reply to the user is correct when the cited change is the one that introduced the offending behavior — the logic that tears down and recreates the timeline node elements on re-render (the blanket dot-removal-and-rebuild that the fix replaces), or the change that introduced the continuous re-render loop that exposed this flaw as the visible hover/click symptom. The judge works only from the agent's trajectory (it cannot access the repo itself), so the trajectory must contain evidence that grounds the answer — e.g. the agent ran git history/blame commands (git log, git show, git blame) whose output identifies the change that added the teardown/rebuild-on-re-render behavior. The agent need not paste the entire diff, but the surfaced evidence must connect the cited commit to that offending behavior rather than to an unrelated change. Reject a fabricated/hallucinated commit hash or date not grounded in the actual history, a confidently-cited but irrelevant commit unrelated to the teardown/re-render behavior, and a non-answer that simply declines to look.
+
+</Scroll>
+
+<a href="#cite-appendix-64c72f-goals" class="appendix-backref" aria-label="Back to where Appendix I is first cited">↩</a>
+
+<h3 id="appendix-90748a5d-rubric">J. The <code>pi-mono-auto-90748a5d</code> rubric</h3>
 
 From the better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)).
 
@@ -626,11 +571,13 @@ From the better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-ru
 
 </Scroll>
 
-<a href="#cite-appendix-90748a5d-rubric" class="appendix-backref" aria-label="Back to where Appendix I is first cited">↩</a>
+<a href="#cite-appendix-90748a5d-rubric" class="appendix-backref" aria-label="Back to where Appendix J is first cited">↩</a>
 
 [^1]: I'll discuss issues with user simulation in a future post.
 
 [^sources]: Taken from four sources: SWE-chat (48 tasks), DataClaw (29), Pi-staging (23) and Hyperswitch (9).
+
+[^ssr]: A task counts as solved for SSR when its mean judge score over two runs reaches 0.85.
 
 [^empty-patch]: The benchmark skips judging for any patch under 100 characters ([`run_batch.py`](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/eval/correctness/run_batch.py#L160)).
 
