@@ -1,8 +1,15 @@
-import { Crepe } from '@milkdown/crepe';
-import '@milkdown/crepe/theme/common/style.css';
-import '@milkdown/crepe/theme/frame.css';
-import 'katex/dist/katex.min.css';
+import '@milkdown/crepe/theme/common/prosemirror.css';
+import '@milkdown/crepe/theme/common/block-edit.css';
+import '@milkdown/crepe/theme/common/code-mirror.css';
+import '@milkdown/crepe/theme/common/cursor.css';
+import '@milkdown/crepe/theme/common/image-block.css';
+import '@milkdown/crepe/theme/common/latex.css';
+import '@milkdown/crepe/theme/common/link-tooltip.css';
+import '@milkdown/crepe/theme/common/placeholder.css';
+import '@milkdown/crepe/theme/common/toolbar.css';
 import './editor.css';
+import { LiveEditor } from './live-editor';
+import { openMdx } from './mdx';
 
 let hmrRefreshTimer: number | null = null;
 let saveFallbackRefreshTimer: number | null = null;
@@ -65,6 +72,7 @@ interface PostDocument {
   urlSlug: string;
   frontmatter: PostFrontmatter;
   body: string;
+  version: string;
 }
 
 type EditorMode = 'wysiwyg' | 'raw';
@@ -92,7 +100,8 @@ const newPostBtn = document.getElementById('new-post-btn') as HTMLButtonElement;
 const postListEl = document.getElementById('post-list')!;
 const filterButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.filter-btn'));
 
-const metaTitleInput = document.getElementById('meta-title') as HTMLInputElement;
+const metaTitleInput = document.getElementById('meta-title') as HTMLTextAreaElement;
+const postDateEl = document.getElementById('post-date') as HTMLTimeElement;
 const metaDescriptionInput = document.getElementById('meta-description') as HTMLInputElement;
 const metaSlugInput = document.getElementById('meta-slug') as HTMLInputElement;
 const metaPubDateInput = document.getElementById('meta-pubdate') as HTMLInputElement;
@@ -102,8 +111,11 @@ const toggleMetaBtn = document.getElementById('toggle-meta-btn') as HTMLButtonEl
 const metaFieldsEl = document.getElementById('meta-fields')!;
 const deletePostBtn = document.getElementById('delete-post-btn') as HTMLButtonElement;
 
-const mdxNoticeEl = document.getElementById('mdx-notice')!;
+const noticeEl = document.getElementById('editor-notice')!;
+const staleDialog = document.getElementById('stale-dialog') as HTMLDialogElement;
+const articleEl = document.getElementById('post-article')!;
 const milkdownRoot = document.getElementById('milkdown-root')!;
+const editorScroll = document.getElementById('editor-scroll')!;
 const rawEditor = document.getElementById('raw-editor') as HTMLTextAreaElement;
 
 const workspaceEl = document.getElementById('workspace')!;
@@ -142,10 +154,13 @@ let activeFrontmatter: PostFrontmatter = {
   unlisted: false,
 };
 let activeBody = '';
-let editorMode: EditorMode = 'wysiwyg';
-let preferredMdMode: EditorMode = 'wysiwyg';
+/** The version of the file that the open post was read from, or last saved as. */
+let activeVersion: string | null = null;
+/** The surface that has the text of the open post. `null` while one is being set up. */
+let editorMode: EditorMode | null = null;
+let preferredMode: EditorMode = 'wysiwyg';
 let filterMode: FilterMode = 'all';
-let crepe: Crepe | null = null;
+let liveEditor: LiveEditor | null = null;
 let isDirty = false;
 let isSaving = false;
 let saveQueued = false;
@@ -153,12 +168,11 @@ let activeSavePromise: Promise<boolean> | null = null;
 let editRevision = 0;
 let postSessionId = 0;
 let openRequestId = 0;
-let modeRequestId = 0;
-let milkdownMountId = 0;
+let mountId = 0;
+let locks = 0;
 let postSwitcherOpen = false;
 let autosaveTimer: number | null = null;
 let slugEditedManually = false;
-let suppressEditorEvents = false;
 let previewRequestId = 0;
 let previewOverlayTimer: number | null = null;
 const frameLoadCleanups = new WeakMap<HTMLIFrameElement, () => void>();
@@ -202,10 +216,21 @@ function syncStatusButtons() {
   statusUnlistedBtn.setAttribute('aria-pressed', String(activeFrontmatter.unlisted));
 }
 
-function setInputIfUnfocused(el: HTMLInputElement, value: string) {
+function setInputIfUnfocused(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
   if (document.activeElement !== el) {
     el.value = value;
   }
+}
+
+function fitTitle() {
+  metaTitleInput.style.height = 'auto';
+  metaTitleInput.style.height = `${metaTitleInput.scrollHeight}px`;
+}
+
+function formatPostDate(ymd: string): string {
+  const date = new Date(`${ymd}T00:00:00Z`);
+  if (Number.isNaN(date.valueOf())) return '';
+  return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
 
 function syncMetadataInputs() {
@@ -215,6 +240,8 @@ function syncMetadataInputs() {
   setInputIfUnfocused(metaPubDateInput, activeFrontmatter.pubDate);
   setInputIfUnfocused(metaUpdatedDateInput, activeFrontmatter.updatedDate);
   setInputIfUnfocused(metaHeroImageInput, activeFrontmatter.heroImage);
+  fitTitle();
+  postDateEl.textContent = formatPostDate(activeFrontmatter.pubDate);
   currentSlugLabel.textContent = activeSlug ? `${activeSlug}${activeExt}` : 'No post selected';
   const postHref = activeUrlSlug ? `/posts/${encodeURIComponent(activeUrlSlug)}/` : '/';
   openPostLink.href = postHref;
@@ -341,98 +368,67 @@ async function uploadImage(file: File): Promise<string> {
   return data.url;
 }
 
-async function destroyMilkdown() {
-  milkdownMountId += 1;
-  if (crepe) {
-    const old = crepe;
-    crepe = null;
-    await old.destroy();
-  }
-  milkdownRoot.innerHTML = '';
+async function unmountLiveEditor() {
+  mountId += 1;
+  const old = liveEditor;
+  liveEditor = null;
+  await old?.destroy();
+  milkdownRoot.replaceChildren();
 }
 
-async function mountMilkdown(markdown: string): Promise<boolean> {
-  const mountId = ++milkdownMountId;
-  if (crepe) {
-    const old = crepe;
-    crepe = null;
-    await old.destroy();
-  }
-  if (mountId !== milkdownMountId) {
-    return false;
-  }
-  milkdownRoot.innerHTML = '';
-
-  suppressEditorEvents = true;
-  const instance = new Crepe({
-    root: milkdownRoot,
-    defaultValue: markdown,
-    preserveSource: true,
-    features: {
-      [Crepe.Feature.Latex]: true,
-      [Crepe.Feature.CodeMirror]: true,
-      [Crepe.Feature.ImageBlock]: true,
-      [Crepe.Feature.Table]: true,
-      [Crepe.Feature.Toolbar]: true,
-      [Crepe.Feature.BlockEdit]: true,
-      [Crepe.Feature.LinkTooltip]: true,
-      [Crepe.Feature.Placeholder]: true,
-    },
-    featureConfigs: {
-      [Crepe.Feature.Placeholder]: {
-        text: 'Start writing… Type / for blocks, $x^2$ for inline math, or $$ + space for display math.',
-        mode: 'doc',
-      },
-      [Crepe.Feature.ImageBlock]: {
-        onUpload: uploadImage,
-        inlineOnUpload: uploadImage,
-        blockOnUpload: uploadImage,
-      },
-      [Crepe.Feature.Latex]: {
-        katexOptions: {
-          throwOnError: false,
-        },
-      },
-    },
-  });
-
-  instance.on((listener) => {
-    listener.markdownUpdated((_ctx, nextMarkdown, prevMarkdown) => {
-      if (mountId !== milkdownMountId) return;
-      if (suppressEditorEvents) return;
-      if (nextMarkdown === prevMarkdown) return;
-      activeBody = nextMarkdown;
+/** Returns false when another post or mode was opened in the meantime. */
+async function mountLiveEditor(body: string): Promise<boolean> {
+  await unmountLiveEditor();
+  const id = ++mountId;
+  // An editor of its own root: one that turns out to be stale never touches the current one.
+  const root = document.createElement('div');
+  const editor = await LiveEditor.create({
+    root,
+    body,
+    mdxSlug: activeExt === '.mdx' ? activeSlug : null,
+    uploadImage,
+    onChange: (next) => {
+      if (id !== mountId || next === activeBody) return;
+      activeBody = next;
+      showNotice(null);
       markDirty();
-    });
+    },
+    onRefused: () => showNotice('Components and HTML blocks can only be removed in Source.'),
   });
-
-  await instance.create();
-  if (mountId !== milkdownMountId) {
-    await instance.destroy();
+  if (id !== mountId) {
+    await editor.destroy();
     return false;
   }
-  crepe = instance;
-  // Delay clearing suppress flag by one tick so initial normalization doesn't mark dirty.
-  window.setTimeout(() => {
-    if (mountId === milkdownMountId) {
-      suppressEditorEvents = false;
-    }
-  }, 50);
+  milkdownRoot.replaceChildren(root);
+  liveEditor = editor;
   return true;
 }
 
 function getCurrentBody(): string {
-  if (editorMode === 'raw') {
-    return rawEditor.value;
-  }
-  if (crepe) {
-    try {
-      return crepe.getMarkdown();
-    } catch {
-      return activeBody;
-    }
-  }
+  if (editorMode === 'raw') return rawEditor.value;
+  if (editorMode === 'wysiwyg' && liveEditor) return liveEditor.body;
   return activeBody;
+}
+
+/** The live editor reports a change a moment after it was typed. */
+function takeUnreportedEdits() {
+  if (editorMode === 'wysiwyg') liveEditor?.flush();
+  const body = getCurrentBody();
+  if (body === activeBody) return;
+  activeBody = body;
+  markDirty();
+}
+
+/** Nothing can be typed or clicked while the text moves from one surface to another. */
+async function whileLocked<T>(work: () => Promise<T>): Promise<T> {
+  locks += 1;
+  studioEl.inert = true;
+  try {
+    return await work();
+  } finally {
+    locks -= 1;
+    studioEl.inert = locks > 0;
+  }
 }
 
 function markDirty() {
@@ -554,6 +550,7 @@ async function refreshPreview(
   const targetPath = `/posts/${encodeURIComponent(slug)}/`;
   previewUrlEl.textContent = targetPath;
   openPostLink.href = targetPath;
+  if (studioEl.dataset.layout === 'write') return;
 
   const samePost = activePreviewPath === targetPath;
 
@@ -595,7 +592,7 @@ async function refreshPreview(
 
     if (reqId !== previewRequestId) return;
 
-    if (samePost && studioEl.dataset.layout !== 'write') {
+    if (samePost) {
       try {
         if (activePreviewFrame.contentWindow?.location.pathname === targetPath) {
           const liveScrollY = activePreviewFrame.contentWindow?.scrollY ?? 0;
@@ -641,7 +638,13 @@ async function refreshPreview(
 
 async function openPost(slug: string, options: { waitForPreview?: boolean } = {}) {
   const openReq = ++openRequestId;
+  // A field that has the focus would keep the value of the previous post.
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  takeUnreportedEdits();
+  await whileLocked(() => leaveAndLoadPost(slug, openReq, options));
+}
 
+async function leaveAndLoadPost(slug: string, openReq: number, options: { waitForPreview?: boolean }) {
   if (autosaveTimer !== null) {
     window.clearTimeout(autosaveTimer);
     autosaveTimer = null;
@@ -659,8 +662,11 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
     if (!saved) return;
   }
 
+  await loadPost(slug, openReq, options);
+}
+
+async function loadPost(slug: string, openReq: number, options: { waitForPreview?: boolean }) {
   cancelPendingPreviewSync();
-  postSessionId += 1;
   setSaveStatus('saving', 'Loading…');
   const res = await fetch(`/__editor/api/posts/${encodeURIComponent(slug)}`, { cache: 'no-store' });
   if (openReq !== openRequestId) return;
@@ -673,12 +679,14 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
   const doc = (await res.json()) as PostDocument;
   if (openReq !== openRequestId) return;
 
-  modeRequestId += 1;
+  postSessionId += 1;
   activeSlug = doc.slug;
   activeExt = doc.ext === '.mdx' ? '.mdx' : '.md';
   activeUrlSlug = doc.urlSlug;
   activeFrontmatter = { ...doc.frontmatter };
+  editorMode = null;
   activeBody = doc.body;
+  activeVersion = doc.version;
   editRevision = 0;
   isDirty = false;
 
@@ -686,30 +694,13 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
   syncMetadataInputs();
   renderPostList();
 
-  const isMdx = activeExt === '.mdx';
-  modeWysiwygBtn.disabled = isMdx;
-  modeWysiwygBtn.title = isMdx
-    ? 'WYSIWYG is disabled for .mdx posts to preserve MDX/JSX syntax losslessly'
-    : '';
-  mdxNoticeEl.hidden = !isMdx;
-
-  const targetMode: EditorMode = isMdx ? 'raw' : preferredMdMode;
-  editorMode = targetMode;
-  modeWysiwygBtn.dataset.active = String(editorMode === 'wysiwyg');
-  modeRawBtn.dataset.active = String(editorMode === 'raw');
-
-  if (editorMode === 'raw') {
-    milkdownRoot.hidden = true;
-    rawEditor.hidden = false;
-    rawEditor.value = activeBody;
-    await destroyMilkdown();
-    if (openReq !== openRequestId) return;
-  } else {
-    rawEditor.hidden = true;
-    milkdownRoot.hidden = false;
-    const mounted = await mountMilkdown(activeBody);
-    if (!mounted || openReq !== openRequestId) return;
+  if (preferredMode === 'raw') {
+    await showRawEditor();
+  } else if (!(await showLiveEditor())) {
+    return;
   }
+  if (openReq !== openRequestId) return;
+  editorScroll.scrollTop = 0;
 
   setSaveStatus('saved', 'Saved');
   cancelPendingPreviewSync();
@@ -721,6 +712,7 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
 
 async function runSave(): Promise<boolean> {
   if (!activeSlug) return false;
+  takeUnreportedEdits();
   if (autosaveTimer !== null) {
     window.clearTimeout(autosaveTimer);
     autosaveTimer = null;
@@ -728,10 +720,11 @@ async function runSave(): Promise<boolean> {
 
   const sessionAtStart = postSessionId;
   const savingRevision = editRevision;
-  const desiredSlug = metaSlugInput.value.trim() || activeSlug;
+  // A slug that is still being typed is not the new name of the file yet.
+  const typingSlug = document.activeElement === metaSlugInput;
+  const desiredSlug = (!typingSlug && metaSlugInput.value.trim()) || activeSlug;
   const renamed = desiredSlug !== activeSlug;
-  const body = getCurrentBody();
-  activeBody = body;
+  const body = activeBody;
 
   isSaving = true;
   setSaveStatus('saving', 'Saving…');
@@ -744,6 +737,7 @@ async function runSave(): Promise<boolean> {
         newSlug: renamed ? desiredSlug : undefined,
         frontmatter: activeFrontmatter,
         body,
+        baseVersion: activeVersion,
       }),
     });
 
@@ -752,6 +746,8 @@ async function runSave(): Promise<boolean> {
       slug?: string;
       ext?: PostExt;
       urlSlug?: string;
+      version?: string;
+      stale?: boolean;
       error?: string;
     };
     if (sessionAtStart !== postSessionId) {
@@ -759,9 +755,12 @@ async function runSave(): Promise<boolean> {
     }
     if (!res.ok || !data.ok) {
       setSaveStatus('error', data.error || 'Save failed');
+      if (data.stale && !staleDialog.open) staleDialog.showModal();
       return false;
     }
 
+    activeVersion = data.version ?? null;
+    if (activeExt === '.mdx' && editorMode === 'raw') showNotice(mdxProblem(body));
     activeSlug = data.slug ?? desiredSlug;
     if (data.ext === '.md' || data.ext === '.mdx') {
       activeExt = data.ext;
@@ -840,39 +839,77 @@ function saveCurrentPost(): Promise<boolean> {
   return loop;
 }
 
+function showMode(mode: EditorMode) {
+  editorMode = mode;
+  articleEl.dataset.mode = mode;
+  milkdownRoot.hidden = mode === 'raw';
+  rawEditor.hidden = mode === 'wysiwyg';
+  modeWysiwygBtn.dataset.active = String(mode === 'wysiwyg');
+  modeRawBtn.dataset.active = String(mode === 'raw');
+}
+
+function showNotice(text: string | null) {
+  noticeEl.hidden = text === null;
+  noticeEl.textContent = text;
+}
+
+async function showRawEditor() {
+  showNotice(null);
+  rawEditor.value = activeBody;
+  showMode('raw');
+  await unmountLiveEditor();
+}
+
+/** Falls back to the source when the post cannot be shown. Returns false when it was superseded. */
+async function showLiveEditor(): Promise<boolean> {
+  const session = postSessionId;
+  showNotice(null);
+  try {
+    if (!(await mountLiveEditor(activeBody))) return false;
+  } catch (err) {
+    if (session !== postSessionId) return false;
+    await showRawEditor();
+    showNotice(`This post can only be edited as source for now. ${describeError(err)}`);
+    return true;
+  }
+  showMode('wysiwyg');
+  return true;
+}
+
+function mdxProblem(body: string): string | null {
+  try {
+    openMdx(body);
+    return null;
+  } catch (err) {
+    return `Saved, but the post does not build. ${describeError(err)}`;
+  }
+}
+
+function describeError(err: unknown): string {
+  const { reason, line } = err as { reason?: string; line?: number };
+  if (reason && line) return `Line ${line} of the source below: ${reason}`;
+  return err instanceof Error ? err.message : String(err);
+}
+
 async function setEditorMode(nextMode: EditorMode) {
-  if (activeExt === '.mdx' && nextMode === 'wysiwyg') return;
-  if (nextMode === editorMode) return;
-  const sessionAtStart = postSessionId;
-  const modeReq = ++modeRequestId;
+  if (nextMode === editorMode || !activeSlug) return;
+  preferredMode = nextMode;
+  takeUnreportedEdits();
+  await whileLocked(() => switchTo(nextMode));
+}
+
+async function switchTo(nextMode: EditorMode) {
   if (nextMode === 'raw') {
-    activeBody = getCurrentBody();
-    rawEditor.value = activeBody;
-    milkdownRoot.hidden = true;
-    rawEditor.hidden = false;
-    editorMode = 'raw';
-    if (activeExt === '.md') {
-      preferredMdMode = 'raw';
-    }
-    modeWysiwygBtn.dataset.active = 'false';
-    modeRawBtn.dataset.active = 'true';
-    await destroyMilkdown();
+    await showRawEditor();
     return;
-  } else {
-    activeBody = rawEditor.value;
-    rawEditor.hidden = true;
-    milkdownRoot.hidden = false;
-    const mounted = await mountMilkdown(activeBody);
-    if (!mounted || sessionAtStart !== postSessionId || modeReq !== modeRequestId || activeExt === '.mdx') {
-      return;
-    }
   }
-  editorMode = 'wysiwyg';
-  if (activeExt === '.md') {
-    preferredMdMode = 'wysiwyg';
+  const session = postSessionId;
+  // Components are rendered from the file, so it has to have the latest source.
+  if (activeExt === '.mdx' && isDirty && !(await saveCurrentPost())) {
+    preferredMode = 'raw';
+    return;
   }
-  modeWysiwygBtn.dataset.active = 'true';
-  modeRawBtn.dataset.active = 'false';
+  if (session === postSessionId) await showLiveEditor();
 }
 
 function setLayoutMode(nextLayout: LayoutMode) {
@@ -884,6 +921,8 @@ function setLayoutMode(nextLayout: LayoutMode) {
     editorPane.style.flex = '';
     previewPane.style.flex = '';
   }
+  if (nextLayout !== 'write' && activeUrlSlug) void refreshPreview(activeUrlSlug, { delayMs: 0 });
+  fitTitle();
 }
 
 // ── Event wiring ──
@@ -897,6 +936,7 @@ postSwitcherBackdrop.addEventListener('click', () => {
 });
 
 window.addEventListener('resize', () => {
+  fitTitle();
   if (postSwitcherOpen) {
     positionPostSwitcher();
   }
@@ -957,8 +997,32 @@ for (const btn of filterButtons) {
 }
 
 metaTitleInput.addEventListener('input', () => {
+  metaTitleInput.value = metaTitleInput.value.replace(/\n/g, ' ');
   activeFrontmatter.title = metaTitleInput.value;
+  fitTitle();
   markDirty();
+});
+
+metaTitleInput.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  if (editorMode === 'raw') rawEditor.focus();
+  else liveEditor?.focus();
+});
+
+document.getElementById('stale-reload-btn')!.addEventListener('click', () => {
+  staleDialog.close();
+  if (!activeSlug) return;
+  (document.activeElement as HTMLElement | null)?.blur();
+  activeBody = getCurrentBody();
+  isDirty = false;
+  void openPost(activeSlug);
+});
+
+document.getElementById('stale-overwrite-btn')!.addEventListener('click', () => {
+  staleDialog.close();
+  activeVersion = null;
+  void saveCurrentPost();
 });
 
 metaDescriptionInput.addEventListener('input', () => {
@@ -968,6 +1032,7 @@ metaDescriptionInput.addEventListener('input', () => {
 
 metaPubDateInput.addEventListener('change', () => {
   activeFrontmatter.pubDate = metaPubDateInput.value;
+  postDateEl.textContent = formatPostDate(activeFrontmatter.pubDate);
   markDirty();
 });
 
@@ -1028,7 +1093,6 @@ deletePostBtn.addEventListener('click', async () => {
   if (posts.length > 0) {
     await openPost(posts[0].slug);
   } else {
-    modeRequestId += 1;
     activeExt = '.md';
     activeUrlSlug = null;
     activeFrontmatter = {
@@ -1043,11 +1107,11 @@ deletePostBtn.addEventListener('click', async () => {
     activeBody = '';
     activePreviewPath = null;
     activePreviewFrame.src = 'about:blank';
-    mdxNoticeEl.hidden = true;
-    modeWysiwygBtn.disabled = false;
-    modeWysiwygBtn.title = '';
+    activeVersion = null;
+    showNotice(null);
     rawEditor.value = '';
-    await destroyMilkdown();
+    editorMode = null;
+    await unmountLiveEditor();
     updateUrlSlug(null);
     syncMetadataInputs();
     renderPostList();
@@ -1188,6 +1252,8 @@ splitDivider.addEventListener('dblclick', () => {
 window.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
     e.preventDefault();
+    if (locks > 0) return;
+    if (document.activeElement === metaSlugInput) metaSlugInput.blur();
     void saveCurrentPost();
   } else if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
     e.preventDefault();
@@ -1197,6 +1263,11 @@ window.addEventListener('keydown', (e) => {
     setPostSwitcherOpen(false);
     postSwitcherBtn.focus();
   }
+});
+
+window.addEventListener('beforeunload', (e) => {
+  takeUnreportedEdits();
+  if (isDirty) e.preventDefault();
 });
 
 // Boot
