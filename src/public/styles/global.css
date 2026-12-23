@@ -294,11 +294,6 @@ a:visited {
   color: var(--text-muted);
 }
 
-/* Quotes are already italic, so emphasis inside them is set upright. */
-.prose blockquote em {
-  font-style: normal;
-}
-
 /* ── Quoted prompts & rendered Markdown excerpts (Style B) ── */
 
 .prose .prompt-excerpt {
