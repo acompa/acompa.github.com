@@ -3,7 +3,7 @@
 set -e
 
 # Git sets these for a hook, and they would redirect git commands that the tests run.
-staged=$(git diff --cached --name-only --no-renames)
+staged=$(git -c core.quotePath=false diff --cached --name-only --no-renames)
 unset $(git rev-parse --local-env-vars)
 
 cd "$(dirname "$0")/../src"
@@ -15,7 +15,7 @@ fi
 
 npm test --silent
 
-# The browser tests take longer, so they only run when the editor or its packages change.
-if echo "$staged" | grep -qE '^src/(integrations/dev-editor/|package(-lock)?\.json$|astro\.config\.mjs$)'; then
+# The browser tests take longer, so a commit with only posts, images or docs goes without them.
+if printf '%s\n' "$staged" | grep '^src/' | grep -qvE '^src/(src/content/blog/|public/images/)'; then
   npm run test:browser --silent
 fi
