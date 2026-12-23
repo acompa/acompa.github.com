@@ -11,7 +11,6 @@ import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { Selection } from '@milkdown/kit/prose/state';
 import { $remark } from '@milkdown/kit/utils';
 import type { Nodes, Root } from 'mdast';
-import { gfmTableToMarkdown } from 'mdast-util-gfm-table';
 import type { Handle, Join } from 'mdast-util-to-markdown';
 import { codeFence } from './code-fence';
 import { footnotes } from './footnotes';
@@ -22,6 +21,7 @@ import { markdownInput } from './markdown-input';
 import { Islands, openMdx, useMdx } from './mdx';
 import { htmlView } from './html-view';
 import { plainTextPaste } from './paste';
+import { tables, writeTable } from './tables';
 
 /** The colors of the site's Shiki themes, vitesse-light and vitesse-dark. See `editor.css`. */
 const codeTheme = [
@@ -63,11 +63,6 @@ const bracketsAsTyped = (write: Handle): Handle => (...args) =>
 /** Leaves a URL as it is typed, since the site makes a link of it. A backslash in it would be part of the link. */
 const urlsAsTyped = (write: Handle): Handle => (...args) =>
   write(...args).replace(/\bhttps?\\?:\/\/\S*[\w/]/g, (url) => url.replace(/\\([:_&])/g, '$1'));
-
-/** Writes `| --- |` below the header, as people do, where the default is `| - |`. */
-const tableAsIs = gfmTableToMarkdown({ tablePipeAlign: false }).handlers!.table!;
-const writeTable: Handle = (...args) =>
-  tableAsIs(...args).replace(/\n.*/, (delimiters) => delimiters.replace(/-+/g, '---'));
 
 /** A rendered formula hides its source until the source has the focus. See `editor.css`. */
 function openFormula(event: MouseEvent) {
@@ -148,6 +143,7 @@ export class LiveEditor {
       .use(listItem)
       .use(imageBlock)
       .use(footnotes)
+      .use(tables)
       .use(markdownInput);
     if (islands) useMdx(crepe.editor, islands, onRefused);
     else useHtmlElements(crepe.editor.use(htmlView), onRefused);

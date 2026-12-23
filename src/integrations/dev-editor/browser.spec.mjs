@@ -516,6 +516,55 @@ const cases = {
     (e) => e.after('Start').then(() => e.type('!')),
     'Start!\n\n![0.75](/a.png)\n\n![Alt|0.50](/b.png)\n',
   ],
+  'two task items that are joined': [
+    'md',
+    '- [ ] one\n- [x] two\n\nTail\n',
+    async (e) => {
+      await e.after('one');
+      await e.press('Enter');
+      await e.before('two');
+      await e.press('Backspace');
+    },
+    (body) => assert.match(body, /^- \[ \] one\n- \[[ x]\] two\n\nTail\n$/),
+  ],
+  'a table with short rows': [
+    'md',
+    '| a | b | c |\n| --- | --- | --- |\n| r1 | x |\n| r2 | y |\n| r3 | z | w |\n',
+    (e) => e.after('w').then(() => e.type('!')),
+    '| a | b | c |\n| --- | --- | --- |\n| r1 | x | |\n| r2 | y | |\n| r3 | z | w! |\n',
+  ],
+  'a formula with a bar in a table': [
+    'md',
+    '| a | b |\n| --- | --- |\n| one | three |\n',
+    (e) => e.after('one').then(() => e.type(' $P(A|B)$')),
+    '| a | b |\n| --- | --- |\n| one $P(A\\vert B)$ | three |\n',
+  ],
+  'a table that is typed': [
+    'mdx',
+    'Start\n\nLast\n',
+    async (e) => {
+      await e.after('Start');
+      await e.press('Enter');
+      await e.type('| Name | Size |');
+      await e.press('Enter');
+      await e.type('| --- | ---: |');
+      await e.press('Enter');
+      await e.type('one');
+      await e.press('Tab');
+      await e.type('two');
+    },
+    'Start\n\n| Name | Size |\n| --- | ---: |\n| one | two |\n\nLast\n',
+  ],
+  'text next to an embed': [
+    'md',
+    EMBED,
+    async (e) => {
+      const frame = await e.text.locator('iframe').boundingBox();
+      await e.page.mouse.click(frame.x + frame.width + 20, frame.y + frame.height - 5);
+      await e.type('Some **b** x');
+    },
+    EMBED.replace('Below', 'Some **b** x\n\nBelow'),
+  ],
   'HTML that is not closed': [
     'md',
     '<div class="a">\n\nText here\n\n</section>\n\nEnd\n',

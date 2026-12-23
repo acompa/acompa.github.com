@@ -25,7 +25,7 @@ Visit [http://localhost:4321](http://localhost:4321).
 
 Start the dev server (`cd src && npm run dev`) and visit [http://localhost:4321/editor](http://localhost:4321/editor) (also linked as **Editor** in the local dev navbar):
 
-- Edit the post as it looks on the site. Markdown turns into styled text as you type it: backticks, `**bold**`, `[text](url)`, `## `, `- `, `> `, code fences, images, URLs, `[^1]`, `$...$` and `$$` + space. Type `/` for a menu of blocks. Pasted or dropped images go to `src/public/images/`.
+- Edit the post as it looks on the site. Markdown turns into styled text as you type it: backticks, `**bold**`, `[text](url)`, `## `, `- `, `> `, code fences, tables, images, URLs, `[^1]`, `$...$` and `$$` + space. Type `/` for a menu of blocks. Pasted or dropped images go to `src/public/images/`.
 - Edits save to the file about a second after you stop typing. Only the blocks you changed are rewritten; a list or a table counts as one block. An edit inside a component whose text is indented also removes that indentation.
 - HTML around Markdown in a `.md` post, such as a prompt excerpt, is shown as it looks on the site. Its text is editable, and the HTML can be changed or removed in **Source**.
 - `.mdx` posts show their components in place. Text inside a component is editable; the component itself, its attributes and the imports are not. Use **Source** to change or remove those.
