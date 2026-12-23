@@ -638,7 +638,10 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
   // A field that has the focus would keep the value of the previous post.
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   takeUnreportedEdits();
+  await whileLocked(() => leaveAndLoadPost(slug, openReq, options));
+}
 
+async function leaveAndLoadPost(slug: string, openReq: number, options: { waitForPreview?: boolean }) {
   if (autosaveTimer !== null) {
     window.clearTimeout(autosaveTimer);
     autosaveTimer = null;
@@ -656,7 +659,7 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
     if (!saved) return;
   }
 
-  await whileLocked(() => loadPost(slug, openReq, options));
+  await loadPost(slug, openReq, options);
 }
 
 async function loadPost(slug: string, openReq: number, options: { waitForPreview?: boolean }) {

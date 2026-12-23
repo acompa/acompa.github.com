@@ -111,7 +111,7 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
     name: 'acompa-dev-editor-api',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
+      const handle = async (req, res, next) => {
         const urlObj = new URL(req.url || '/', 'http://localhost');
         const pathname = urlObj.pathname;
 
@@ -307,6 +307,14 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
           const status = err?.statusCode || 500;
           return sendJson(res, status, { error: err?.message || 'Internal editor error' });
         }
+      };
+
+      // One write at a time, so that nothing changes a file between the check of its version and the write.
+      let lastWrite = Promise.resolve();
+      server.middlewares.use((req, res, next) => {
+        if (req.method === 'GET' || !req.url?.startsWith('/__editor/api/')) return handle(req, res, next);
+        lastWrite = lastWrite.then(() => handle(req, res, next)).catch(next);
+        return lastWrite;
       });
     },
   };

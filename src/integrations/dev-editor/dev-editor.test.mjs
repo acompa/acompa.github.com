@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
+import { createEditorApiPlugin } from './api.mjs';
 import { islandsDocument } from './islands.mjs';
 import { nodeSource, parseMdx, splitPrelude } from './mdx/jsx-source.mjs';
 import { createPost, parsePost, updatePost } from './post-file.mjs';
@@ -97,4 +101,39 @@ test('a component is read without the prefix of the list or quote that holds it'
   assert.equal(inside('- ', '  '), component);
   assert.equal(inside('> ', '> '), component);
   assert.equal(inside('> - ', '>   '), component);
+});
+
+test('of two saves made from the same version, one is refused', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dev-editor-'));
+  let handle;
+  createEditorApiPlugin({ blogDir: dir, imagesDir: dir }).configureServer({ middlewares: { use: (fn) => (handle = fn) } });
+  const server = http.createServer((req, res) => handle(req, res, () => res.writeHead(500).end()));
+  await new Promise((resolve) => server.listen(0, 'localhost', resolve));
+  t.after(() => {
+    server.close();
+    fs.rmSync(dir, { recursive: true });
+  });
+
+  const file = path.join(dir, 'post.md');
+  fs.writeFileSync(file, createPost({ title: 'T', description: 'D', pubDate: '2026-01-02' }, '\nBody\n'));
+  const url = `http://localhost:${server.address().port}/__editor/api/posts/post`;
+  const save = async (post, body) => {
+    const res = await fetch(url, {
+      method: 'PUT',
+      body: JSON.stringify({ frontmatter: post.frontmatter, body, baseVersion: post.version }),
+    });
+    return { body, status: res.status };
+  };
+
+  for (let round = 0; round < 20; round += 1) {
+    const post = await (await fetch(url)).json();
+    const saves = await Promise.all([save(post, `A${round}\n`), save(post, `B${round}\n`)]);
+    assert.deepEqual(saves.map((s) => s.status).sort(), [200, 409]);
+    const kept = saves.find((s) => s.status === 200);
+    assert.equal(parsePost(fs.readFileSync(file, 'utf8'), 'post').body, kept.body);
+  }
+
+  assert.equal((await fetch(url, { method: 'PUT', body: '{' })).ok, false);
+  const post = await (await fetch(url)).json();
+  assert.equal((await save(post, 'After a failed request\n')).status, 200);
 });
