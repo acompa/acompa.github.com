@@ -21,7 +21,7 @@ I recently audited SWE-Together while preparing to contribute a [Harbor](https:/
 2. task and environment design leading to unsolvable tasks, and
 3. the design of the simulated user's instructions.
 
-This post focuses on the first two groups, which concern task definition and verification.[^1] One result stands out: only 38 of the 91 reference answers I could test passed both the benchmark's tests and its judge.
+This post focuses on the first two groups, which concern task definition and verification.[^1] One result stands out: only 38 of the 91 reference answers I could test earned full test credit and passed the judge.
 
 ## Verifying the verifiers
 
@@ -264,7 +264,7 @@ If no issues are found, say so under Bad and Ugly.
 
 ### `pi-mono-auto-cad40af4`
 
-Task `cad40af4` instructs the agent to update the project so that using the `/` character in a non-empty prompt does not open an autocomplete menu. 
+Task `cad40af4` opens with the same review request, this time for a PR which stops the `/` character from opening an autocomplete menu in a non-empty prompt. The prompt doesn't say so: the agent has to read the PR and its linked issue, and both are blocked.
 
 <PromptExcerpt label="Opening prompt · pi-mono-auto-cad40af4" maxHeight="16rem">
 
@@ -307,7 +307,7 @@ If no issues are found, say so under Bad and Ugly.
 
 </PromptExcerpt>
 
-A follow-up message asks for the menu to open only "if the first char in the first line is /". One goal worth 0.50 also requires it to stay closed when any other line has text. Apart from one perfect trial by Grok 4.7, no public trial has scored above 0.50.
+A follow-up message asks for the menu to open only "if the first char in the first line is /". One goal worth 0.50 also requires it to stay closed when any other line has text. The agent in the original session took that rule from the PR and its linked issue. Here, no message states it in full; the closest asks only about text _above_ the `/`. Both of my local Sonnet 5.5 runs tried to open the PR, failed, and then only checked that the cursor was on the first line. Apart from one perfect trial by Grok 4.7, no public trial has scored above 0.50.
 
 <Scroll label="Judge's goal scores for pi-mono-auto-cad40af4" maxHeight="none">
 
@@ -378,14 +378,14 @@ My audit of SWE-Together was informed, in part, by the contribution guidelines o
 
 Beyond those guideline-inspired suggestions, I offer two others:
 
-- **Investigate every reference answer on which the tests and the judge disagree.** This happens for 35 of the 91 references I could test: 32 pass only the judge, and three pass only the tests. While the authors explain that tests alone can be misleading, test-judge disagreement still suggests a verifier or reference which should be inspected.
+- **Investigate every reference answer on which the tests and the judge disagree.** This happens for 35 of the 91 references I could test: 32 pass the judge without full test credit, and three earn full test credit but fail the judge. While the authors explain that tests alone can be misleading, test-judge disagreement still suggests a verifier or reference which should be inspected.
 - **Check each rubric goal against the user's request and the other goals.** Goals should reward work requested by the user. They should not reward undesired work (as in `pi-mono-auto-d3b2130d`) or conflict with another goal (as in `pi-mono-tool-execution-write-error`). The highest score a patch can earn should also be at least $\tau$.
 
 ## Conclusion
 
 Benchmark design requires significant effort. Model capabilities are rapidly evolving, and eval tasks, environments and verifiers must challenge these models while defending against unfair scoring and missing information. SWE-Together offers an informative, open-source example which mostly succeeds in balancing these goals. I'm grateful to the authors for sharing their work publicly, as I've learned tremendously from it.
 
-I started this audit with two inexpensive checks: submit nothing, and submit the reference answer. An empty answer earned test credit on 34 of the 106 tasks I could run, and only 38 of 91 reference answers passed both the tests and the judge. Inspecting some of the traces for these cases surfaced structural issues in rubric design, task instruction, and verifier scoring. Benchmarks which rely on both judging and hard verifiers should share both scores to provide their readers with useful details for interpretability and reproducibility.
+I started this audit with two inexpensive checks: submit nothing, and submit the reference answer. An empty answer earned test credit on 34 of the 106 tasks I could run, and only 38 of 91 reference answers earned full test credit and passed the judge. Inspecting some of the traces for these cases surfaced structural issues in rubric design, task instruction, and verifier scoring. Benchmarks which rely on both judging and hard verifiers should share both scores to provide their readers with useful details for interpretability and reproducibility.
 
 ### AI disclosure
 
@@ -463,7 +463,7 @@ In the first two, the missing work sits on another branch or in other repositori
 
 <h3 id="appendix-d3b2130d-runs">D. Runs of <code>pi-mono-auto-d3b2130d</code></h3>
 
-Two trials per model, using the benchmark's own runner with OpenCode and Claude Opus 4.6 as the judge: GLM-5.1, GLM-5.4, DeepSeek V4 Pro (June and 0813 releases), Kimi K3, Sonnet 5.5 and Opus 5.5.
+Two trials per model, using the benchmark's own runner with OpenCode and Claude Opus 4.6 as the judge: GLM-5.1, GLM-5.4, DeepSeek V4 Pro (0423 and 0813 releases), Kimi K3, Sonnet 5.5 and Opus 5.5.
 
 <Scroll label="Judge scores for the 14 pi-mono-auto-d3b2130d trials" maxHeight="none">
 
@@ -471,7 +471,7 @@ Two trials per model, using the benchmark's own runner with OpenCode and Claude 
 | --- | --- | --- | --- |
 | GLM-5.1 | 1.0 | 1.0 | 2 of 2 |
 | GLM-5.4 | 0.80 | 0.80 | 0 of 2 |
-| DeepSeek V4 Pro (June) | 1.0 | 1.0 | 2 of 2 |
+| DeepSeek V4 Pro (0423) | 1.0 | 1.0 | 2 of 2 |
 | DeepSeek V4 Pro (0813) | 1.0 | 0.80 | 1 of 2 |
 | Kimi K3 | 0.55 | 1.0 | 1 of 2 |
 | Sonnet 5.5 | 0.80 | 0.80 | 0 of 2 |
