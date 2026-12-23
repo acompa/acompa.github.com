@@ -44,6 +44,8 @@ npm run test:browser
 
 `npm test` checks how posts are read and written. `npm run test:browser` edits posts in a real browser, on a temporary copy of the site.
 
+After `npm install`, a pre-commit hook runs `npm test` on each `git commit`. It also runs the browser tests when the commit changes more of `src` than posts and images. `git commit --no-verify` skips the hook once.
+
 ### Manual Markdown & MDX
 
 You can also add or edit `.md` or `.mdx` files directly in `src/src/content/blog/` with YAML frontmatter:
