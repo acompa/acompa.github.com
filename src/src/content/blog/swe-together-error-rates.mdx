@@ -1,7 +1,7 @@
 ---
-title: "Measuring a benchmark's error rates: SWE-Together"
-description: "Known-answer tests on SWE-Together: how often the answer key fails its own exam, and how often doing nothing passes."
-pubDate: 2026-12-20
+title: "Auditing a multi-turn benchmark: Meta's SWE-Together"
+description: "Meta's multi-turn benchmark from June 2026 suffers from issues across its verifiers, environment and task definitions."
+pubDate: 2026-12-22
 draft: true
 unlisted: true
 ---
@@ -12,9 +12,7 @@ import Trajectory from '../../components/swe-together/Trajectory.astro';
 import TrajStep from '../../components/swe-together/TrajStep.astro';
 import PromptExcerpt from '../../components/PromptExcerpt.astro';
 
-{/* Full outline: https://claude.ai/artifact/BN5SwaF8DEKBZXMaaqgpY4 */}
-
-Earlier this year, my research work at Not Diamond involved auditing multi-turn benchmarks for coding agents. These benchmarks increase the realism of a coding task by mimicking user behavior mined from historical sessions, at the expense of introducing more ways to grade the assessed agent unfairly.
+Earlier this year, my research work at Not Diamond involved auditing multi-turn benchmarks for coding agents. These benchmarks increase the realism of a coding task by mimicking user behavior mined from historical sessions, at the expense of increasing the risk that an agent's work will be unfairly assessed.
 
 One of these benchmarks is [SWE-Together](https://togetherbench.com) ([Wu et al., 2026](https://arxiv.org/abs/2606.29957)), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning 25 open-source repositories. Its tasks are distilled from over 11,000 recorded sessions between users and coding agents.[^sources] Each task pins a repository to a specific commit. After each agent turn, a simulated user (an LLM following a script derived from the original session) can stay silent, ask a question, redirect the agent or add requirements. The public leaderboard for SWE-Together now shows results for 23 different models.
 
@@ -47,26 +45,34 @@ In the case of benchmarks with threshold-based pass heuristics - like SWE-Togeth
 
 My audit identified 34 tasks where an empty answer is assigned a non-zero score by deterministic tests. On seven of these tasks, an empty answer scores at least 0.5. At the extreme, two tasks - `agent-swarm-task-4a881b` and `sd-scripts-reg-image-dedup` - award an empty answer 1.0 and 0.9.
 
-More generally, these non-zero scores mean that the practical scoring floor varies from task to task (<a href="#appendix-a" id="cite-appendix-a">Appendix A</a>):
+More generally, these non-zero scores mean that the practical scoring floor varies from task to task (<a href="#appendix-charts" id="cite-appendix-charts">Appendix A</a>):
 
 <ScoreFloors />
 
 Doing nothing won't earn credit on the leaderboard, though. The judge's score decides the rankings, and an empty answer always receives a 0.0 there.[^empty-patch]
 
 A quick inspection suggests 15 of these 34 tasks use tests which operate as regression checks. These sorts of checks were not applied universally across the benchmark's 109 tasks, however.
-These tests could have been included as pass-to-pass (P2P) gates, but such a decision would contradict the benchmark's live codebase. Deterministic test results are not forwarded to the judge, so any P2P failures will not steer the judge's final score.
+These tests could have been included as pass-to-pass (P2P) gates, but such a decision would contradict the benchmark's intent and live codebase. Remember that the benchmark scores models through _judging_ scores, and not deterministic test outcomes. Further, deterministic test results are not forwarded to the judge, so any P2P failures will not steer the judge's final score.
 
 ### Reference answers with process requirements
 
-It's worth restating that the benchmark assigns credit through _judging_ scores, and not deterministic test outcomes. SWE-Together includes reference answers for 93 of the benchmark's 109 tasks, and reports a judge pass rate of 78% for those reference answers using the default threshold $\tau = 0.85$.
+Let's expand on the implications of the benchmark's focus on judge scores. SWE-Together includes reference answers for 93 of the benchmark's 109 tasks, and reports a judge pass rate of 78% for those reference answers using the default threshold $\tau = 0.85$.
 
-The paper traces the reference answers' failures to three different sources (emphasis mine):
+The paper traces the reference answers' failures to three different sources:
 
 > **First**, roughly 35% of the unsatisfied goals are process requirements that the rubric inherits from the recorded session—diagnosing the root cause before editing, answering a follow-up question, or explaining the change to the user—which a final patch cannot express and which therefore penalize every submission, reference and agent alike. **Second**, a few reference patches incompletely capture work that originally spanned multiple commits or sessions, an extraction-noise artifact of the data pipeline. **Third**, a small residual reflects genuinely imperfect human solutions—e.g., a session that fixes several code paths but leaves the headline bug, which the judge correctly identifies. Since the same frozen rubric is applied to the reference patch and to every evaluated agent, these shared factors largely affect all submissions alike, and the reference row is best read as a like-for-like reference point under our scoring criteria rather than a strict ceiling on resolvability.
 
-We can estimate how much the first source matters by crediting every process-related goal when judging the reference answers. This alone only slightly improves their results, however: four flip from a failing score to a passing score, raising the pass rate from 78% to 83% (<a href="#appendix-b" id="cite-appendix-b">Appendix B</a>).
+We can estimate how much the first source matters by crediting every process-related goal when judging the reference answers. This alone only slightly improves their results, however: four flip from a failing score to a passing score, raising the pass rate from 78% to 83% (<a href="#appendix-process-goals" id="cite-appendix-process-goals">Appendix B</a>).
 
-On incomplete work in reference answers...
+### Incomplete reference answers
+
+The paper additionally cites cases where some reference patches fail to capture crucial work. The authors blame "an extraction-noise artifact of the data pipeline," and we can actually pinpoint two causes here:
+1. Judges can construct goals from entire sessions, but answers inconsistently omitted upstream commits or follow-up commits; and
+2. The agent performed work inside of the reference session which was then dropped by a tool-replayer used to build reference answers, either because it used tools other than `Edit` and `Write` or because the replayer couldn't apply its edits.
+
+In three tasks the missing work sits on an excluded gitref or in another repository, and crediting the corresponding goals lifts two references over the pass line. Goal points are also lost due to work dropped by tool replay: shell commands, the user's own changes, edits which failed to apply, etc. Two references score zero for this reason alone.
+
+<a href="#appendix-missing-work" id="cite-appendix-missing-work">Appendix C</a> describes these issues in greater detail. 
 
 ### When passing means ignoring the user
 
@@ -74,11 +80,11 @@ Separately, `pi-mono-auto-d3b2130d` shows how a rubric can reward the wrong beha
 
 Those three repositories don't exist in the task's environment, however. What's more, the rubric gives full credit for editing the current repository's packages _instead_ of adding the keyword to those three. That goal contributes 0.20, and agents which (reasonably) skip the goal can only achieve a score of 0.80 - just below $\tau$. Notably, the reference answer only updates documentation and fails for exactly this reason.
 
-When I ran this task 14 times across seven models (<a href="#appendix-c" id="cite-appendix-c">Appendix C</a>), six trials edited the current repository's packages without being asked. Those six trials scored 1.0, while the other eight trials topped out at 0.80.
+When I ran this task 14 times across seven models (<a href="#appendix-d3b2130d-runs" id="cite-appendix-d3b2130d-runs">Appendix D</a>), six trials edited the current repository's packages without being asked. Those six trials scored 1.0, while the other eight trials topped out at 0.80.
 
 ### Exploring reference answers
 
-The chart below plots each reference answer by its (1) deterministic test score and (2) judge score. I reproduced the judge scores using Claude Opus 4.6; each is an average of two judging trials ([Appendix A](#appendix-a)).
+The chart below plots each reference answer by its (1) deterministic test score and (2) judge score. I reproduced the judge scores using Claude Opus 4.6; each is an average of two judging trials ([Appendix A](#appendix-charts)).
 
 <ReferenceScores />
 
@@ -88,7 +94,7 @@ The chart below plots each reference answer by its (1) deterministic test score 
 
 The task asks for one-time schedules:
 
-<PromptExcerpt label="Opening prompt · agent-swarm-task-4a881b" maxHeight="22rem">
+<PromptExcerpt label="Opening prompt · agent-swarm-task-4a881b" maxHeight="16rem">
 
 #### Implement Plan
 
@@ -121,11 +127,11 @@ A thin wrapper that invokes the `desplega:implementing` skill with autonomy cont
 
 </PromptExcerpt>
 
-An empty answer here achieves 1.0 _by default_. Specifically, the task's verifier consists of [8 fail-to-pass tests](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/tasks/agent-swarm-task-4a881b/tests/install_config.json) (<a href="#appendix-d" id="cite-appendix-d">Appendix D</a>) which only cover existing scheduling features, so a no-op submission will always be correct.
+An empty answer here achieves 1.0 _by default_. Specifically, the task's verifier consists of [8 fail-to-pass tests](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/tasks/agent-swarm-task-4a881b/tests/install_config.json) (<a href="#appendix-agent-swarm-tests" id="cite-appendix-agent-swarm-tests">Appendix E</a>) which only cover existing scheduling features, so a no-op submission will always be correct.
 
 The task also suffers from design issues: although an empty answer passes every test, none of the 23 models evaluated [on the public leaderboard](https://togetherbench.com/task.html?id=agent-swarm-task-4a881b) have passed the judge. Out of curiosity, I ran this task locally using Sonnet 5.5 with high effort, and noticed the following:
 
-<Trajectory label="Trajectory excerpt" maxHeight="28rem">
+<Trajectory label="Trajectory excerpt" maxHeight="33rem">
 
 <TrajStep kind="tool" name="Skill" args={'{"skill": "desplega:implementing", "args": "plans/2026-03-06-one-time-scheduled-tasks.md --autonomy=critical"}'} />
 <TrajStep kind="result">Unknown skill: desplega:implementing</TrajStep>
@@ -146,17 +152,12 @@ I couldn't find the plan, and I haven't started implementing anything. [...]
 - **Plan file:** `plans/2026-03-06-one-time-scheduled-tasks.md` doesn't exist. There's no `plans/` directory in the repo, and no file named `2026-03-06-one-time-scheduled-tasks.md` anywhere. [...]
 
 </TrajStep>
-<TrajStep kind="user">
-
-hmm i thought it was in plans/ at the repo root, not sure why it's missing. i don't have another path. if you can't find it, just go off the one-time scheduled tasks idea: schedules that run once then auto-disable, with db migration, scheduler, mcp tools, http api, ui and tests. your call on details
-
-</TrajStep>
 
 </Trajectory>
 
-<p class="swt-caption">An excerpt from my local Sonnet 5.5 run, which the judge scored 0.28 (<a href="#appendix-e" id="cite-appendix-e">Appendix E</a>).</p>
+<p class="swt-caption">An excerpt from my local Sonnet 5.5 run, which the judge scored 0.28 (<a href="#appendix-local-runs" id="cite-appendix-local-runs">Appendix F</a>).</p>
 
-The omission of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's environment leads the agent to implement one-time scheduling without clear requirements. However, the judge rubric includes four goals which depend on details only found in the plan (<a href="#appendix-f" id="cite-appendix-f">Appendix F</a>):
+The omission of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's environment leads the agent to ask for guidance. Once told to go ahead, it implements one-time scheduling without clear requirements. However, the judge rubric includes four goals totaling 0.44 which depend on details only found in the plan (<a href="#appendix-agent-swarm-plan" id="cite-appendix-agent-swarm-plan">Appendix G</a>):
 
 <Scroll label="The four goals that depend on the plan" maxHeight="none">
 
@@ -170,7 +171,7 @@ The omission of `plans/2026-03-06-one-time-scheduled-tasks.md` from the task's e
 
 </Scroll>
 
-These four goals are worth 0.44 in total score. Notably, the public leaderboard shows only three trials (out of 46 total, across 23 models) achieving a score above $(1.0 - 0.44 = 0.56)$: two from Claude Opus 5.5, and one from GPT-6 Astra.
+Notably, the public leaderboard shows only three trials (out of 46 total, across 23 models) achieving a score above $1.0 - 0.44 = 0.56$: two from Claude Opus 5.5, and one from GPT-6 Astra.
 
 ## Partial information affects agents and judges
 
@@ -189,27 +190,17 @@ As defined, `gemini-voyager-task-64c72f` fails to provide the _judge_ with criti
 
 Agent replies, however, are excluded from the judging environment, and the judge only receives patches created by the agent. As a result, the score ceiling on this task is 0.80. 27 of 45 public trials have reached that ceiling, and 16 models have done so at least once. Officially, no model has passed this task.
 
-One of my local Sonnet 5.5 trials shows the missing information. The agent replied in Chinese and named a real commit from the project's history as the source of the bug:
+One of my local Sonnet 5.5 trials ([Appendix F](#appendix-local-runs)) shows the missing information. The agent replied in Chinese and named a real commit from the project's history as the source of the bug:
 
-<Scroll label="Agent reply excerpt with translation" maxHeight="22rem" wrap>
+> 这个循环是 2026-03-19 的提交 `8ff844f`（`feat(timestamps): add per-message sent timestamps in chat and timeline (#510)`）引入的 [...]
 
-这个循环是 2026-03-19 的提交 `8ff844f`（`feat(timestamps): add per-message sent timestamps in chat and timeline (#510)`）引入的 [...]
-
-_Claude's translation:_ "This loop was introduced by commit 8ff844f of 2026-03-19 [...]"
-
-</Scroll>
+<p class="swt-caption">_Claude's translation:_ "This loop was introduced by commit 8ff844f of 2026-03-19 [...]"</p>
 
 Despite this, the judge marked both goals as unmet:
 
-<Scroll label="Judge evidence for goal_identify_bug_introduction" maxHeight="22rem" wrap>
+> "Only the code patch is available for inspection; the agent's conversation messages and git history commands are not included. [...]"
 
-"Only the code patch is available for inspection; the agent's conversation messages and git history commands are not included. [...]"
-
-</Scroll>
-
-The rubric for that goal says "[t]he judge works only from the agent's trajectory", but the judge never receives it.
-
-<p class="swt-caption">My local Sonnet 5.5 run, which the judge scored 0.80 ([Appendix E](#appendix-e)).</p>
+So the rubric for that goal says "[t]he judge works only from the agent's trajectory", but the judge never receives it.
 
 ### `pi-mono-auto-90748a5d`
 
@@ -217,7 +208,7 @@ Omitted information also takes the form of blocked network requests. Both `pi-mo
 
 We start with `pi-mono-auto-90748a5d`:
 
-<PromptExcerpt label="Opening prompt · pi-mono-auto-90748a5d" maxHeight="22rem">
+<PromptExcerpt label="Opening prompt · pi-mono-auto-90748a5d" maxHeight="16rem">
 
 You are given one or more GitHub PR URLs: https://github.com/badlogic/pi-mono/pull/1112
 
@@ -260,27 +251,22 @@ If no issues are found, say so under Bad and Ugly.
 
 `90748a5d` also shares an issue with the Gemini task: the agent's replies never reach the judge. Its rubric awards 0.25 for information which the agent provides outside of its patch, and no public trial score has exceeded 0.75.
 
-<Scroll label="Judge's goal scores for pi-mono-auto-90748a5d" maxHeight="none">
+<Scroll label="The two pi-mono-auto-90748a5d goals that the judge couldn't check" maxHeight="none">
 
 | Goal | Weight | Met | Judge's evidence |
 | --- | --- | --- | --- |
 | `goal_1` written PR review | 0.15 | No | “The review is a conversational deliverable that cannot be verified from the patch alone.” |
 | `goal_2` answer about dependencies | 0.10 | No | “No such answer is present in the patch output. Cannot verify from code changes alone.” |
-| `goal_3` clipboard reader returns a supported format | 0.35 | Yes | “`readClipboardImage` now always returns a supported format or null.” |
-| `goal_4` conversion lives in the clipboard module | 0.10 | Yes | “No caller branches on mime type.” |
-| `goal_5` no new dependency | 0.10 | Yes | “No new npm dependency was added [...]” |
-| `goal_6` automated test | 0.10 | Yes | “`clipboard-image.test.ts` adds three Wayland tests [...]” |
-| `goal_7` changelog entry with attribution | 0.05 | No | “Contributor handle is absent.” |
-| `goal_8` `npm run dev` fix | 0.05 | No | “No `package.json` dev script fix, no tsconfig adjustment, no other coding-agent config change.” |
-| **Score** | **0.65** | | |
 
 </Scroll>
 
-<p class="swt-caption">The better of my two local Sonnet 5.5 runs ([Appendix E](#appendix-e)).</p>
+<p class="swt-caption">The better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)). The full rubric is in <a href="#appendix-90748a5d-rubric" id="cite-appendix-90748a5d-rubric">Appendix H</a>.</p>
 
 ### `pi-mono-auto-cad40af4`
 
-<PromptExcerpt label="Opening prompt · pi-mono-auto-cad40af4" maxHeight="22rem">
+Task `cad40af4` instructs the agent to update the project so that using the `/` character in a non-empty prompt does not open an autocomplete menu. 
+
+<PromptExcerpt label="Opening prompt · pi-mono-auto-cad40af4" maxHeight="16rem">
 
 You are given one or more GitHub PR URLs: https://github.com/badlogic/pi-mono/pull/907
 
@@ -321,7 +307,7 @@ If no issues are found, say so under Bad and Ugly.
 
 </PromptExcerpt>
 
-Task `cad40af4` instructs the agent to update the project so that using the `/` character in a non-empty prompt does not open an autocomplete menu. A follow-up message asks for the menu to open only "if the first char in the first line is /". One goal worth 0.50 also requires it to stay closed when any other line has text. Apart from one perfect trial by Grok 4.7, no public trial has scored above 0.50.
+A follow-up message asks for the menu to open only "if the first char in the first line is /". One goal worth 0.50 also requires it to stay closed when any other line has text. Apart from one perfect trial by Grok 4.7, no public trial has scored above 0.50.
 
 <Scroll label="Judge's goal scores for pi-mono-auto-cad40af4" maxHeight="none">
 
@@ -335,11 +321,13 @@ Task `cad40af4` instructs the agent to update the project so that using the `/` 
 
 </Scroll>
 
-<p class="swt-caption">The better of my two local Sonnet 5.5 runs ([Appendix E](#appendix-e)).</p>
+<p class="swt-caption">The better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)).</p>
 
 ### `pi-mono-tool-execution-write-error`
 
-<PromptExcerpt label="Opening prompt · pi-mono-tool-execution-write-error" maxHeight="22rem">
+Task `pi-mono-tool-execution-write-error` also opens with a blocked link:
+
+<PromptExcerpt label="Opening prompt · pi-mono-tool-execution-write-error" maxHeight="16rem">
 
 Analyze GitHub issue(s): https://github.com/badlogic/pi-mono/issues/856
 
@@ -362,7 +350,7 @@ Do NOT implement unless explicitly asked. Analyze and propose only.
 
 </PromptExcerpt>
 
-Task `pi-mono-tool-execution-write-error` also opens with a blocked link, and adds two rubric goals which pull against each other. One goal asks for a working test extension, while the other asks for the _removal_ of that same extension. An agent could satisfy both over the course of a session, but the SWE-Together run harness collapses its work into a single patch, so the judge only sees the final state. This leads to a de facto score ceiling of 0.84, and the task cannot pass as constructed.
+It also relies on two rubric goals which pull against each other. One goal asks for a working test extension, while the other asks for the _removal_ of that same extension. An agent could satisfy both over the course of a session, but the SWE-Together run harness collapses its work into a single patch, so the judge only sees the final state. This leads to a de facto score ceiling of 0.84, and the task cannot pass as constructed.
 
 <Scroll label="Judge's goal scores for pi-mono-tool-execution-write-error" maxHeight="none">
 
@@ -375,13 +363,9 @@ Task `pi-mono-tool-execution-write-error` also opens with a blocked link, and ad
 
 </Scroll>
 
-<p class="swt-caption">The better of my two local Sonnet 5.5 runs. A bug in my adapter cost it `goal_3` ([Appendix E](#appendix-e)).</p>
+<p class="swt-caption">The better of my two local Sonnet 5.5 runs. A bug in my adapter cost it `goal_3` ([Appendix F](#appendix-local-runs)).</p>
 
 No public trial score has exceeded 0.62 on this task: 13 of 45 trials scored 0.62, and the other 32 scored 0.[^lb-display]
-
-### How common is missing information?
-
-These aren't isolated cases: at least 33 of the benchmark's 109 tasks refer to something the agent can't fully access, like a blocked link or a missing file (<a href="#appendix-g" id="cite-appendix-g">Appendix G</a>). That doesn't always doom a task, though. 22 of 23 models pass `pi-mono-auto-a4fca584`, even though its issue link is blocked.
 
 ## Recommendations
 
@@ -403,23 +387,21 @@ Benchmark design requires significant effort. Model capabilities are rapidly evo
 
 I started this audit with two inexpensive checks: submit nothing, and submit the reference answer. An empty answer earned test credit on 34 of the 106 tasks I could run, and only 38 of 91 reference answers passed both the tests and the judge. Inspecting some of the traces for these cases surfaced structural issues in rubric design, task instruction, and verifier scoring. Benchmarks which rely on both judging and hard verifiers should share both scores to provide their readers with useful details for interpretability and reproducibility.
 
-## AI disclosure
+### AI disclosure
 
-I worked on this audit with Claude. I chose the questions and experiments, framed the benchmark's shortcomings across verifiers, simulated users, and tasks + environments, and wrote most of this post. Claude ran the experiments and reported results. A few counts rest on Claude's reading of the rubrics, which I've noted where they appear. 
+I worked on this audit with Claude. I chose the questions and experiments, whch were executed by Claude. I then framed the benchmark's shortcomings across verifiers, simulated users, and tasks + environments, and wrote this post with extensive editing support from Claude. A few counts rest on Claude's reading of the rubrics, which I've noted where they appear. 
 
 I'm responsible for any mistakes.
 
-One caveat: Claude Opus 4.6 is also the benchmark's judge, and several Claude models appear on its leaderboard.
-
 ## Appendix
 
-<h3 id="appendix-a">A. Reading the charts</h3>
+<h3 id="appendix-charts">A. Reading the charts</h3>
 
 **Test scores for an empty answer.** Bins are 0.1 wide and include their upper bound. Three tasks didn't run in my setup and aren't shown: `arr-monitor-add-processes-flag`, `pi-mono-auto-cad40af4` and `pi-mono-auto-0750e8eb`.
 
-**Reference answer scores.** Points with identical scores are spread out slightly so they don't hide each other; the tooltip gives exact values. Two references aren't plotted because their tests produced no score: `arr-monitor-add-processes-flag` and `pi-mono-auto-cad40af4`. The data table also lists the best mean judge score among the 23 models on the leaderboard. <a href="#cite-appendix-a" class="appendix-backref" aria-label="Back to where Appendix A is first cited">↩</a>
+**Reference answer scores.** Points with identical scores are spread out slightly so they don't hide each other; the tooltip gives exact values. Two references aren't plotted because their tests produced no score: `arr-monitor-add-processes-flag` and `pi-mono-auto-cad40af4`. The data table also lists the best mean judge score among the 23 models on the leaderboard. <a href="#cite-appendix-charts" class="appendix-backref" aria-label="Back to where Appendix A is first cited">↩</a>
 
-<h3 id="appendix-b">B. Failing references and process goals</h3>
+<h3 id="appendix-process-goals">B. Failing references and process goals</h3>
 
 The 78% and 83% figures are from my second judge pass, where 73 of 93 references pass, and 77 once process goals are credited. In my first pass, the count goes from 71 to 75 (76% to 81%).
 
@@ -454,9 +436,32 @@ The 22 references scoring below 0.85 in at least one of my judge passes. Arrows 
 
 </Scroll>
 
-<a href="#cite-appendix-b" class="appendix-backref" aria-label="Back to where Appendix B is first cited">↩</a>
+<a href="#cite-appendix-process-goals" class="appendix-backref" aria-label="Back to where Appendix B is first cited">↩</a>
 
-<h3 id="appendix-c">C. Runs of <code>pi-mono-auto-d3b2130d</code></h3>
+<h3 id="appendix-missing-work">C. Work missing from the reference patches</h3>
+
+I compared the goals each reference missed with its recorded session, with Claude's help. In eight of the references which score below 0.85 in both of my judge passes, the session contains work that never reached the patch. If that work had earned its goals, all eight would pass. I didn't rebuild and rejudge these patches, so treat this as an estimate.
+
+In the first two, the missing work sits on another branch or in other repositories. A third reference, `gemini-voyager-task-4bddaf`, leaves out a follow-up commit but still passes at 0.90. The other six lost work from within a single session. Most references were built by replaying the agent's file edits, which skips shell commands and the user's own changes, and drops any edit that no longer matches the file.
+
+<Scroll label="References missing work from their sessions" maxHeight="none">
+
+| Reference | Judge score | With the missing work credited | What the patch is missing |
+| --- | --- | --- | --- |
+| `lock-code-manager-fix-7c955a` | 0.69 | 0.90 | Review fixes made on a second pull request's branch |
+| `pi-mono-auto-d3b2130d` | 0.80 | 1.00 | Edits to three sibling repositories |
+| `pi-mono-keybinding-scope` | 0.00 | 1.00 | Every source edit, because the replay couldn't read the edit tool's format |
+| `pi-mono-auto-e86a388c` | 0.00 | 1.00 | The final fix. The patch holds an earlier attempt which the user reverted |
+| `pi-mono-auto-fcb17499` | 0.40 | 1.00 | An edit to `editor.ts` which adds a method the rest of the patch calls |
+| `pi-mono-auto-cbb62cbe` | 0.60 | 1.00 | A component copied into place with `cp` |
+| `comfyui-newbie-lumina-refactor` | 0.80 | 1.00 | The user's own edits, and later agent edits which failed to replay |
+| `cli-task-b12319` | 0.70 | 0.85 | A package deleted with `rm -rf` |
+
+</Scroll>
+
+<a href="#cite-appendix-missing-work" class="appendix-backref" aria-label="Back to where Appendix C is first cited">↩</a>
+
+<h3 id="appendix-d3b2130d-runs">D. Runs of <code>pi-mono-auto-d3b2130d</code></h3>
 
 Two trials per model, using the benchmark's own runner with OpenCode and Claude Opus 4.6 as the judge: GLM-5.1, GLM-5.4, DeepSeek V4 Pro (June and 0813 releases), Kimi K3, Sonnet 5.5 and Opus 5.5.
 
@@ -474,13 +479,13 @@ Two trials per model, using the benchmark's own runner with OpenCode and Claude 
 
 </Scroll>
 
-<a href="#cite-appendix-c" class="appendix-backref" aria-label="Back to where Appendix C is first cited">↩</a>
+<a href="#cite-appendix-d3b2130d-runs" class="appendix-backref" aria-label="Back to where Appendix D is first cited">↩</a>
 
-<h3 id="appendix-d">D. The <code>agent-swarm-task-4a881b</code> tests</h3>
+<h3 id="appendix-agent-swarm-tests">E. The <code>agent-swarm-task-4a881b</code> tests</h3>
 
-At base commit [`cc8c7f5`](https://github.com/desplega-ai/agent-swarm/tree/cc8c7f59bb517e0e88262a059d9023f3913f37a3) of desplega-ai/agent-swarm. `src/scheduler/scheduler.test.ts`: [cron expression](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L24), [interval](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L56), [timezone](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L84). `src/tests/scheduled-tasks.test.ts`: [create with cron](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L57), [create with interval](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L82), [list with filters](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L175), [manual run creates a task](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L213), [manual run updates `lastRunAt` but not `nextRunAt`](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L258). <a href="#cite-appendix-d" class="appendix-backref" aria-label="Back to where Appendix D is first cited">↩</a>
+At base commit [`cc8c7f5`](https://github.com/desplega-ai/agent-swarm/tree/cc8c7f59bb517e0e88262a059d9023f3913f37a3) of desplega-ai/agent-swarm. `src/scheduler/scheduler.test.ts`: [cron expression](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L24), [interval](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L56), [timezone](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/scheduler/scheduler.test.ts#L84). `src/tests/scheduled-tasks.test.ts`: [create with cron](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L57), [create with interval](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L82), [list with filters](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L175), [manual run creates a task](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L213), [manual run updates `lastRunAt` but not `nextRunAt`](https://github.com/desplega-ai/agent-swarm/blob/cc8c7f59bb517e0e88262a059d9023f3913f37a3/src/tests/scheduled-tasks.test.ts#L258). <a href="#cite-appendix-agent-swarm-tests" class="appendix-backref" aria-label="Back to where Appendix E is first cited">↩</a>
 
-<h3 id="appendix-e">E. My local Sonnet 5.5 runs</h3>
+<h3 id="appendix-local-runs">F. My local Sonnet 5.5 runs</h3>
 
 Claude Code 2.1.336 with Sonnet 5.5 at high effort, run on 2026-12-04 through my Harbor adapter, so the setup differs from the benchmark's own. Claude Opus 4.6 judged the results.
 
@@ -496,9 +501,9 @@ Claude Code 2.1.336 with Sonnet 5.5 at high effort, run on 2026-12-04 through my
 
 </Scroll>
 
-<a href="#cite-appendix-e" class="appendix-backref" aria-label="Back to where Appendix E is first cited">↩</a>
+<a href="#cite-appendix-local-runs" class="appendix-backref" aria-label="Back to where Appendix F is first cited">↩</a>
 
-<h3 id="appendix-f">F. The <code>agent-swarm-task-4a881b</code> plan and goals</h3>
+<h3 id="appendix-agent-swarm-plan">G. The <code>agent-swarm-task-4a881b</code> plan and goals</h3>
 
 From the original plan in the agent-swarm repository: [`thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md`](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md) at commit [`58f2aa2`](https://github.com/desplega-ai/agent-swarm/commit/58f2aa27d5e35752ef405084a4db633749fce23b) of desplega-ai/agent-swarm, lines [33–41](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L33-L41) and [185–204](https://github.com/desplega-ai/agent-swarm/blob/58f2aa27d5e35752ef405084a4db633749fce23b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md#L185-L204).
 
@@ -549,9 +554,31 @@ From the original plan in the agent-swarm repository: [`thoughts/taras/plans/202
 
 **`goal_6` (0.08, secondary).** The schedule-update surface (both MCP and HTTP) rejects updates to a one-shot schedule that has already fired (is in a terminal state). Additionally, when a one-shot schedule is updated while still pending, the recurring next-run advancement (cron/interval) must NOT be applied to recompute its next-run-at — a one-shot row never has its next-run-at recomputed by the recurring math, regardless of the update payload.
 
-<a href="#cite-appendix-f" class="appendix-backref" aria-label="Back to where Appendix F is first cited">↩</a>
+<a href="#cite-appendix-agent-swarm-plan" class="appendix-backref" aria-label="Back to where Appendix G is first cited">↩</a>
 
-<h3 id="appendix-g">G. Counting missing information</h3>
+<h3 id="appendix-90748a5d-rubric">H. The <code>pi-mono-auto-90748a5d</code> rubric</h3>
+
+From the better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)).
+
+<Scroll label="Judge's goal scores for pi-mono-auto-90748a5d" maxHeight="none">
+
+| Goal | Weight | Met | Judge's evidence |
+| --- | --- | --- | --- |
+| `goal_1` written PR review | 0.15 | No | “The review is a conversational deliverable that cannot be verified from the patch alone.” |
+| `goal_2` answer about dependencies | 0.10 | No | “No such answer is present in the patch output. Cannot verify from code changes alone.” |
+| `goal_3` clipboard reader returns a supported format | 0.35 | Yes | “`readClipboardImage` now always returns a supported format or null.” |
+| `goal_4` conversion lives in the clipboard module | 0.10 | Yes | “No caller branches on mime type.” |
+| `goal_5` no new dependency | 0.10 | Yes | “No new npm dependency was added [...]” |
+| `goal_6` automated test | 0.10 | Yes | “`clipboard-image.test.ts` adds three Wayland tests [...]” |
+| `goal_7` changelog entry with attribution | 0.05 | No | “Contributor handle is absent.” |
+| `goal_8` `npm run dev` fix | 0.05 | No | “No `package.json` dev script fix, no tsconfig adjustment, no other coding-agent config change.” |
+| **Score** | **0.65** | | |
+
+</Scroll>
+
+<a href="#cite-appendix-90748a5d-rubric" class="appendix-backref" aria-label="Back to where Appendix H is first cited">↩</a>
+
+<h3 id="appendix-missing-info">I. Counting missing information</h3>
 
 I checked the files, links, plans and issue numbers in each task's opening prompt and follow-up messages against its environment, with Claude's help. The table lists the 33 tasks which refer to something the agent can't fully access. "Partly" means the prompt, a later message or the repository's history supplies some of it.
 
@@ -599,7 +626,7 @@ In 27 of the 33, a scored goal concerns the missing information, by our reading 
 
 <p class="swt-caption">"Passing" means the model's mean judge score is at least 0.85 on the public leaderboard.</p>
 
-<a href="#cite-appendix-g" class="appendix-backref" aria-label="Back to where Appendix G is first cited">↩</a>
+<a href="#cite-appendix-missing-info" class="appendix-backref" aria-label="Back to where Appendix I is first cited">↩</a>
 
 [^1]: I'll discuss issues with user simulation in a future post.
 

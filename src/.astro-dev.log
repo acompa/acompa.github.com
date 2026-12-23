@@ -1,0 +1,180 @@
+14:22:56 [types] Generated 0ms
+14:22:56 [content] Syncing content
+14:22:56 [content] Astro config changed
+14:22:56 [content] Clearing content store
+14:22:56 [content] Synced content
+14:22:56 [vite] Re-optimizing dependencies because vite config has changed
+
+ astro  v5.18.1 ready in 295 ms
+
+┃ Local    http://localhost:4321/
+┃ Network  use --host to expose
+
+14:22:56 watching for file changes...
+14:23:04 [200] /posts/swe-together-error-rates/ 35ms
+14:23:04 [200] /editor 1ms
+14:23:08 [200] /posts/swe-together-error-rates/ 2ms
+14:23:08 [200] /posts/swe-together-error-rates/ 2ms
+14:23:08 [200] /editor 1ms
+14:23:09 [vite] ✨ new dependencies optimized: @milkdown/crepe
+14:23:09 [vite] ✨ optimized dependencies changed. reloading
+14:23:09 [200] /editor 20ms
+14:23:09 [200] /posts/swe-together-error-rates/ 5ms
+14:23:13 [200] /editor 3ms
+14:23:13 [200] /posts/swe-together-error-rates/ 3ms
+22:09:02 [200] /posts/swe-together-error-rates/ 13ms
+18:22:37 Configuration file updated. Restarting...
+18:22:37 [watch] integrations/dev-editor/editor-client.ts
+18:22:37 [watch] integrations/dev-editor/EditorPage.astro
+18:22:37 [vite] Re-optimizing dependencies because vite config has changed
+18:22:38 [content] Syncing content
+18:22:38 [content] Astro config changed
+18:22:38 [content] Clearing content store
+18:22:38 [content] Synced content
+18:22:38 [types] Generated 222ms
+18:22:38 [vite] Re-optimizing dependencies because vite config has changed
+18:27:34 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:27:34 [ERROR] [UnknownFilesystemError] 
+  Hint:
+    It can be caused by many things, eg. missing permissions or a file not existing we attempt to read. Check the error cause for more details.
+  Error reference:
+    https://docs.astro.build/en/reference/errors/unknown-filesystem-error/
+  Stack trace:
+    at /Users/compa/git/acompa.github.com-mdx-unlisted/src/node_modules/astro/dist/content/mutable-data-store.js:337:13
+    [...] See full stack trace in the browser, or rerun with --verbose.
+  Caused by:
+  ENOENT: no such file or directory, rename '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json.tmp' -> '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json'
+    at async Object.rename (node:internal/fs/promises:1618:10)
+    [...] See full stack trace in the browser, or rerun with --verbose.
+18:27:46 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:28:11 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:39:06 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:39:08 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:47:50 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:48:24 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:48:28 [200] /posts/swe-together-error-rates/ 198ms
+18:48:28 [404] /blog/swe-together-error-rates/ 0ms
+18:49:48 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:50:10 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:50:58 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:51:08 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:52:48 [404] /blog/swe-together-error-rates/ 1ms
+18:52:48 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:52:53 [200] /posts/swe-together-error-rates/ 190ms
+18:53:18 [200] / 5ms
+18:53:40 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:53:41 [ERROR] [UnknownFilesystemError] 
+  Hint:
+    It can be caused by many things, eg. missing permissions or a file not existing we attempt to read. Check the error cause for more details.
+  Error reference:
+    https://docs.astro.build/en/reference/errors/unknown-filesystem-error/
+  Stack trace:
+    at /Users/compa/git/acompa.github.com-mdx-unlisted/src/node_modules/astro/dist/content/mutable-data-store.js:337:13
+    [...] See full stack trace in the browser, or rerun with --verbose.
+  Caused by:
+  ENOENT: no such file or directory, rename '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json.tmp' -> '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json'
+    at async Object.rename (node:internal/fs/promises:1618:10)
+    [...] See full stack trace in the browser, or rerun with --verbose.
+18:53:44 [200] /posts/swe-together-error-rates/ 170ms
+18:55:05 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:55:08 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:55:09 [ERROR] [UnknownFilesystemError] 
+  Hint:
+    It can be caused by many things, eg. missing permissions or a file not existing we attempt to read. Check the error cause for more details.
+  Error reference:
+    https://docs.astro.build/en/reference/errors/unknown-filesystem-error/
+  Stack trace:
+    at /Users/compa/git/acompa.github.com-mdx-unlisted/src/node_modules/astro/dist/content/mutable-data-store.js:337:13
+    [...] See full stack trace in the browser, or rerun with --verbose.
+  Caused by:
+  ENOENT: no such file or directory, rename '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json.tmp' -> '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json'
+    at async Object.rename (node:internal/fs/promises:1618:10)
+    [...] See full stack trace in the browser, or rerun with --verbose.
+18:55:24 [200] /posts/swe-together-error-rates/ 166ms
+18:56:31 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:56:31 [ERROR] [UnknownFilesystemError] 
+  Hint:
+    It can be caused by many things, eg. missing permissions or a file not existing we attempt to read. Check the error cause for more details.
+  Error reference:
+    https://docs.astro.build/en/reference/errors/unknown-filesystem-error/
+  Stack trace:
+    at /Users/compa/git/acompa.github.com-mdx-unlisted/src/node_modules/astro/dist/content/mutable-data-store.js:337:13
+    [...] See full stack trace in the browser, or rerun with --verbose.
+  Caused by:
+  ENOENT: no such file or directory, rename '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json.tmp' -> '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json'
+    at async Object.rename (node:internal/fs/promises:1618:10)
+    [...] See full stack trace in the browser, or rerun with --verbose.
+18:57:00 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:57:06 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:57:17 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:58:19 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:58:20 [ERROR] [UnknownFilesystemError] 
+  Hint:
+    It can be caused by many things, eg. missing permissions or a file not existing we attempt to read. Check the error cause for more details.
+  Error reference:
+    https://docs.astro.build/en/reference/errors/unknown-filesystem-error/
+  Stack trace:
+    at /Users/compa/git/acompa.github.com-mdx-unlisted/src/node_modules/astro/dist/content/mutable-data-store.js:337:13
+    [...] See full stack trace in the browser, or rerun with --verbose.
+  Caused by:
+  ENOENT: no such file or directory, rename '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json.tmp' -> '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json'
+    at async Object.rename (node:internal/fs/promises:1618:10)
+    [...] See full stack trace in the browser, or rerun with --verbose.
+18:59:02 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+18:59:55 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:00:03 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:00:12 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:00:12 [ERROR] [UnknownFilesystemError] 
+  Hint:
+    It can be caused by many things, eg. missing permissions or a file not existing we attempt to read. Check the error cause for more details.
+  Error reference:
+    https://docs.astro.build/en/reference/errors/unknown-filesystem-error/
+  Stack trace:
+    at /Users/compa/git/acompa.github.com-mdx-unlisted/src/node_modules/astro/dist/content/mutable-data-store.js:337:13
+    [...] See full stack trace in the browser, or rerun with --verbose.
+  Caused by:
+  ENOENT: no such file or directory, rename '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json.tmp' -> '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json'
+    at async Object.rename (node:internal/fs/promises:1618:10)
+    [...] See full stack trace in the browser, or rerun with --verbose.
+19:00:21 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:00:39 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:00:57 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:00:58 [ERROR] [UnknownFilesystemError] 
+  Hint:
+    It can be caused by many things, eg. missing permissions or a file not existing we attempt to read. Check the error cause for more details.
+  Error reference:
+    https://docs.astro.build/en/reference/errors/unknown-filesystem-error/
+  Stack trace:
+    at /Users/compa/git/acompa.github.com-mdx-unlisted/src/node_modules/astro/dist/content/mutable-data-store.js:337:13
+    [...] See full stack trace in the browser, or rerun with --verbose.
+  Caused by:
+  ENOENT: no such file or directory, rename '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json.tmp' -> '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json'
+    at async Object.rename (node:internal/fs/promises:1618:10)
+    [...] See full stack trace in the browser, or rerun with --verbose.
+19:03:08 [200] /posts/swe-together-error-rates/ 174ms
+19:03:11 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:04:10 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:04:17 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:05:06 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:05:07 [ERROR] [UnknownFilesystemError] 
+  Hint:
+    It can be caused by many things, eg. missing permissions or a file not existing we attempt to read. Check the error cause for more details.
+  Error reference:
+    https://docs.astro.build/en/reference/errors/unknown-filesystem-error/
+  Stack trace:
+    at /Users/compa/git/acompa.github.com-mdx-unlisted/src/node_modules/astro/dist/content/mutable-data-store.js:337:13
+    [...] See full stack trace in the browser, or rerun with --verbose.
+  Caused by:
+  ENOENT: no such file or directory, rename '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json.tmp' -> '/Users/compa/git/acompa.github.com-mdx-unlisted/src/.astro/data-store.json'
+    at async Object.rename (node:internal/fs/promises:1618:10)
+    [...] See full stack trace in the browser, or rerun with --verbose.
+19:05:21 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:05:28 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:05:30 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:05:35 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:06:01 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:07:20 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:07:29 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:09:24 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:09:39 [glob-loader] Reloaded data from swe-together-error-rates.mdx
+19:09:39 [glob-loader] Reloaded data from swe-together-error-rates.mdx
