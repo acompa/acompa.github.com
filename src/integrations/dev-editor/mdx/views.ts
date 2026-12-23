@@ -27,8 +27,11 @@ function fallbackElement(open: string) {
   return { dom, contentDOM };
 }
 
+/** Renders an opening tag with `<mdx-slot>` where the content goes. */
+export type Renderer = Pick<Islands, 'render'>;
+
 /** Put the component around its content, with the content where the component has its slot. */
-function renderElement(islands: Islands, open: string) {
+function renderElement(islands: Renderer, open: string) {
   const rendered = islands.render(open);
   const slot = rendered?.querySelector('mdx-slot');
   if (!rendered || !slot) return fallbackElement(open);
@@ -60,7 +63,7 @@ class ElementView implements NodeView {
   readonly contentDOM: HTMLElement;
   #node: ProseNode;
 
-  constructor(node: ProseNode, islands: Islands) {
+  constructor(node: ProseNode, islands: Renderer) {
     this.#node = node;
     const { dom, contentDOM } = renderElement(islands, node.attrs.open);
     this.dom = dom;
@@ -146,8 +149,10 @@ class AtomView implements NodeView {
   }
 }
 
+export const elementView = (renderer: Renderer): NodeViewConstructor => (node) => new ElementView(node, renderer);
+
 export function mdxViews(islands: Islands) {
-  const element: NodeViewConstructor = (node) => new ElementView(node, islands);
+  const element = elementView(islands);
   const atom: NodeViewConstructor = (node) => new AtomView(node, islands);
   return [
     $view(mdxElementSchema.node, () => element),

@@ -13,6 +13,8 @@ import type { Nodes } from 'mdast';
 import { gfmTableToMarkdown } from 'mdast-util-gfm-table';
 import type { Handle, Join } from 'mdast-util-to-markdown';
 import { codeFence } from './code-fence';
+import { useHtmlElements } from './html-elements';
+import { listItem } from './list-item';
 import { markdownInput } from './markdown-input';
 import { Islands, openMdx, useMdx } from './mdx';
 import { htmlView } from './html-view';
@@ -136,9 +138,10 @@ export class LiveEditor {
         ctx.update(tableBlockConfig.key, (prev) => ({ ...prev, selectCellOnClick: false }));
       })
       .use(codeFence)
+      .use(listItem)
       .use(markdownInput);
     if (islands) useMdx(crepe.editor, islands, onRefused);
-    else crepe.editor.use(htmlView);
+    else useHtmlElements(crepe.editor.use(htmlView), onRefused);
 
     const editor = new LiveEditor(crepe, prelude, body);
     let last = body;
@@ -165,6 +168,11 @@ export class LiveEditor {
     // Without a blank line, MDX reads the first paragraph as part of the import above it.
     const joins = markdown && this.#prelude && !/\n[ \t]*\n\s*$/.test(this.#prelude);
     return (joins ? `${this.#prelude.trimEnd()}\n\n` : this.#prelude) + markdown;
+  }
+
+  /** Report a change now that would be reported a moment later. */
+  flush() {
+    this.#crepe.on((listener) => listener.flush());
   }
 
   /** Put the cursor at the start of the text. */

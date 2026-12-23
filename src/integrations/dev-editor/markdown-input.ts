@@ -117,6 +117,7 @@ const surround = $prose((ctx) => {
     props: {
       handleTextInput(view, from, to, text) {
         const { state } = view;
+        if (!(state.selection instanceof TextSelection)) return false;
         const { $from, $to, empty } = state.selection;
         const typed = markers.filter(({ marker }) => marker[0] === text);
         if (!typed.length || !$from.sameParent($to) || $from.parent.type.spec.code) return false;
@@ -145,6 +146,8 @@ const surround = $prose((ctx) => {
           // With an odd number of markers before it, this one closes instead of opens.
           if ((outside.split(marker).length - 1) % 2 === 1) continue;
           const end = from + word.length;
+          // Between backticks it is not a marker.
+          if (state.doc.rangeHasMark(end, end + marker.length, code)) continue;
           view.dispatch(
             state.tr
               .delete(end, end + marker.length)
@@ -166,6 +169,7 @@ const literalCode = $prose((ctx) => {
     props: {
       handleTextInput(view, from, to, text) {
         const { state } = view;
+        if (!(state.selection instanceof TextSelection)) return false;
         const { $from, $to } = state.selection;
         const { parent, parentOffset } = $from;
         if (text === '`' || !$from.sameParent($to) || parent.type.spec.code) return false;

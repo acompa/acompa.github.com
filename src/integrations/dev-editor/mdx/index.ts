@@ -13,12 +13,16 @@ import {
   mdxNodes,
   mdxSyntax,
   mdxTextElementSchema,
+  mdxTextSchema,
 } from './schema';
 import { mdxViews } from './views';
 
 export { Islands } from './islands';
 
-/** Enter in `<h3 id="x">` or `<p class="x">` continues in a paragraph instead of a second element with that tag. */
+/**
+ * Enter in `<h3 id="x">` or `<p class="x">` continues in a paragraph instead of a second element with that tag.
+ * Before the text, it adds a paragraph above.
+ */
 const leaveTextElement = $prose(
   (ctx) =>
     new Plugin({
@@ -29,7 +33,9 @@ const leaveTextElement = $prose(
           if ($from.parent.type !== mdxTextElementSchema.type(ctx) || !$from.sameParent($to)) return false;
           const paragraph = paragraphSchema.type(ctx);
           const tr = view.state.tr.deleteSelection();
-          tr.split(tr.selection.from, 1, [{ type: paragraph }]);
+          const $at = tr.selection.$from;
+          if ($at.parentOffset === 0 && $at.parent.content.size > 0) tr.insert($at.before(), paragraph.create());
+          else tr.split($at.pos, 1, [{ type: paragraph }]);
           view.dispatch(tr.scrollIntoView());
           return true;
         },
@@ -60,6 +66,7 @@ export function useMdx(editor: Editor, islands: Islands, onRefused: () => void) 
     .use(mdxAtomSchema)
     .use(mdxInlineAtomSchema)
     .use(mdxInlineSchema(islands))
+    .use(mdxTextSchema)
     .use(mdxViews(islands))
     .use(leaveTextElement)
     .use(stayInLine)

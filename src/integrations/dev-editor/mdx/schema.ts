@@ -1,10 +1,11 @@
 import { parserCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
+import { textSchema } from '@milkdown/kit/preset/commonmark';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
-import { $markSchema, $nodeSchema, $remark } from '@milkdown/kit/utils';
+import { $markSchema, $node, $nodeSchema, $remark } from '@milkdown/kit/utils';
 import remarkMdx from 'remark-mdx';
 import type { Islands } from './islands';
-import { remarkMdxNodes, type AtomKind } from './remark-mdx-nodes';
+import { EDGE_SPACE, remarkMdxNodes, type AtomKind } from './remark-mdx-nodes';
 
 type Spans = ([number, number] | null)[];
 
@@ -168,10 +169,10 @@ export const mdxTextElementSchema = $nodeSchema('mdx_text_element', () => ({
 
 /** An inline element renders as its own tag, so `<a class="x">` looks like it does in the post. */
 export const mdxInlineSchema = (islands: Islands) => {
-  type Tag = { open: string; close: string; id: string };
+  type Tag = { open: string; close: string; id: string; within: string };
   const around: Tag[] = [];
   return $markSchema('mdx_inline', () => ({
-    attrs: { ...tagAttrs, id: { default: '', validate: 'string' } },
+    attrs: { ...tagAttrs, id: { default: '', validate: 'string' }, within: { default: '', validate: 'string' } },
     inclusive: false,
     excludes: '',
     // Before the rules for links, bold and code, which the element may look like.
@@ -179,7 +180,7 @@ export const mdxInlineSchema = (islands: Islands) => {
       {
         tag: '[data-type="mdx_inline"]',
         priority: 200,
-        getAttrs: (dom) => ({ ...tagsFromDom(dom), id: attr(dom, 'id') }),
+        getAttrs: (dom) => ({ ...tagsFromDom(dom), id: attr(dom, 'id'), within: attr(dom, 'within') }),
       },
     ],
     toDOM: (mark) => {
@@ -188,14 +189,16 @@ export const mdxInlineSchema = (islands: Islands) => {
       dom.dataset.open = mark.attrs.open;
       dom.dataset.close = mark.attrs.close;
       dom.dataset.id = mark.attrs.id;
+      dom.dataset.within = mark.attrs.within;
       return { dom, contentDOM: dom };
     },
     parseMarkdown: {
       match: (node) => node.type === 'mdxInline',
       runner: (state, node, type) => {
-        const { open, close, id } = node as unknown as Tag;
-        state.openMark(type, { open, close, id });
-        around.push({ open, close, id });
+        const { open, close, id, within } = node as unknown as Tag;
+        const tag = { open, close, id, within };
+        state.openMark(type, tag);
+        around.push(tag);
         state.next(node.children);
         around.pop();
         // This closes the elements around it too.
@@ -206,12 +209,28 @@ export const mdxInlineSchema = (islands: Islands) => {
     toMarkdown: {
       match: (mark) => mark.type.name === 'mdx_inline',
       runner: (state, mark) => {
-        const { open, close, id } = mark.attrs;
-        state.withMark(mark, 'mdxInline', undefined, { open, close, id });
+        const { open, close, id, within } = mark.attrs;
+        state.withMark(mark, 'mdxInline', undefined, { open, close, id, within });
       },
     },
   }));
 };
+
+/** Text whose spaces stay in the inline element they are in. */
+export const mdxTextSchema = $node('text', () => {
+  const schema = textSchema.schema;
+  return {
+    ...schema,
+    toMarkdown: {
+      match: schema.toMarkdown.match,
+      runner: (state, node) => {
+        const inTagOnly = node.marks.length > 0 && node.marks.every((mark) => mark.type.name === 'mdx_inline');
+        const text = node.text!;
+        state.addNode('text', undefined, inTagOnly ? text.replace(/^ +| +$/g, (s) => EDGE_SPACE.repeat(s.length)) : text);
+      },
+    },
+  };
+});
 
 export const mdxSyntax = $remark('remarkMdx', () => remarkMdx);
 export const mdxNodes = $remark('remarkMdxNodes', () => remarkMdxNodes);

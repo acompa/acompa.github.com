@@ -393,7 +393,7 @@ async function mountLiveEditor(body: string): Promise<boolean> {
       showNotice(null);
       markDirty();
     },
-    onRefused: () => showNotice('Components can only be removed in Source.'),
+    onRefused: () => showNotice('Components and HTML blocks can only be removed in Source.'),
   });
   if (id !== mountId) {
     await editor.destroy();
@@ -412,6 +412,7 @@ function getCurrentBody(): string {
 
 /** The live editor reports a change a moment after it was typed. */
 function takeUnreportedEdits() {
+  if (editorMode === 'wysiwyg') liveEditor?.flush();
   const body = getCurrentBody();
   if (body === activeBody) return;
   activeBody = body;
