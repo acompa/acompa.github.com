@@ -8,6 +8,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "test": "node --test integrations/dev-editor",
+    "test:browser": "node --test integrations/dev-editor/browser.spec.mjs",
     "astro": "astro",
     "deploy:staging": "npm run build && gh workflow run deploy-staging.yml",
     "deploy:prod": "npm run build && gh workflow run deploy-prod.yml"
@@ -30,6 +31,7 @@
     "gray-matter": "^4.0.3",
     "mdast-util-gfm-table": "^2.0.0",
     "mdast-util-to-markdown": "^2.2.6",
+    "playwright": "^1.59.1",
     "remark-gfm": "^4.0.1",
     "remark-mdx": "^3.1.1",
     "remark-parse": "^11.0.0",

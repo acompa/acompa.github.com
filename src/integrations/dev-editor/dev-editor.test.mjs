@@ -59,6 +59,13 @@ test('every field of every post can be changed, and the rest keeps its text', ()
   }
 });
 
+test('a change in indented frontmatter keeps the indentation', () => {
+  const raw = '---\n  title: T\n  pubDate: 2026-01-02\n---\n\nBody\n';
+  const { frontmatter, body } = parsePost(raw, 'x');
+  const saved = updatePost(raw, 'x', { ...frontmatter, title: 'New', draft: true }, body);
+  assert.equal(saved, '---\n  title: "New"\n  pubDate: 2026-01-02\n  draft: true\n---\n\nBody\n');
+});
+
 test('frontmatter that cannot be changed is refused instead of written', () => {
   const raw = '---\n{ title: T, pubDate: 2026-01-02 }\n---\n\nBody\n';
   const { frontmatter, body } = parsePost(raw, 'x');
