@@ -1,5 +1,7 @@
 # Agent Instructions
 
+<!-- agent-harness:clauses (generated: edit repo-instructions/ in agent-harness) -->
+
 ## Pull Request Review Requirement
 
 Every pull request opened by an agent in this repository must be reviewed by **two independent reviewing sub-agents** before the authoring agent completes its work or reports completion.
@@ -8,8 +10,9 @@ Every pull request opened by an agent in this repository must be reviewed by **t
 
 - Once a pull request is opened, immediately spawn **two independent sub-agents** to review it. Automated or external bot reviews do not count toward these two sub-agents.
 - Both reviewing sub-agents must run on the **same model class and reasoning/effort level** as the authoring agent (do not downgrade reviewers to a smaller, faster, or lower-effort model). If the runtime cannot match the model class or effort level (or a reviewer is unavailable), pause and surface that constraint to the user rather than silently downgrading or skipping a reviewer.
-- Provide each reviewer with the PR number/URL and the indicated requirements for the pull request (the user request, any linked issue/ticket, the PR description, and applicable repository constraints).
-- Reviewers must remain **read-only** with respect to repository files and git state (no file edits, commits, or pushes) and must form their findings independently without reading the other reviewer's PR review first.
+- Provide each reviewer with the PR number/URL, the PR head ref or worktree path (when working in a linked worktree), and the indicated requirements for the pull request (the user request, any linked issue/ticket, the PR description, and applicable repository constraints).
+- Reviewers must keep repository files and git state unmodified (no file edits, branch switches, commits, or pushes), while still having the shell/GitHub access needed to inspect the PR and post their review directly on GitHub (do not place them in a network-disabled or no-shell read-only mode that blocks posting).
+- Reviewers must form their findings independently: inspect the PR diff/metadata and repository files at the PR head without reading existing PR reviews or comments until after posting their own review.
 
 ### 2. Review Scope and Severity
 
@@ -21,14 +24,14 @@ Each reviewing sub-agent must independently review the pull request against the 
 
 ### 3. Posting Reviews and Surfacing Findings
 
-- Both reviewing sub-agents must **post their reviews directly on the opened pull request** (using a comment review such as `gh pr review --comment` when operating under the same GitHub account as the PR author, where GitHub disallows self-approval or self-request-changes). Label each review distinctly (e.g., `Reviewer 1` / `Reviewer 2`) and include the reviewer's model/effort identifier when exposed.
+- Both reviewing sub-agents must **post their reviews directly on the opened pull request**, passing the explicit PR number/URL (using a comment review such as `gh pr review <PR> --comment --body-file <file>` or `gh api repos/{owner}/{repo}/pulls/{number}/reviews -f event=COMMENT -F body=@<file>` when operating under the same GitHub account as the PR author, where GitHub disallows self-approval or self-request-changes). Label each review distinctly (e.g., `Reviewer 1` / `Reviewer 2`) and include the reviewer's model/effort identifier when exposed.
 - If a reviewer finds no issues, it must still post its review confirming the check against the indicated requirements and report that result to the authoring agent.
 - If a reviewer fails to complete or cannot post its review to GitHub, do not silently skip it—report the failure and escalate to the user if it cannot be resolved.
-- Both reviewing sub-agents must also **surface all findings and proposed changes directly to the authoring agent**, including the posted PR review URL/ID, severity (`P0`, `P1`, `P2`, or lower), affected files/lines, and the specific requirement or issue involved.
+- Both reviewing sub-agents must also **surface all findings and proposed changes directly to the authoring agent**, including the posted PR review URL/ID (returned directly by the REST API, or queried from the PR's reviews endpoint after `gh pr review`), severity (`P0`, `P1`, `P2`, or lower), affected files/lines, and the specific requirement or issue involved.
 
 ### 4. Authoring Agent Remediation
 
-- Before finishing work or reporting completion, the authoring agent must **repair all P0 and P1 requirements or findings** surfaced by the reviewing sub-agents. If a `P0`/`P1` finding is blocked, factually invalid, or directly conflicts with an explicit user requirement, escalate it explicitly to the user with evidence rather than silently skipping it or making a harmful change.
+- Before finishing work or reporting completion, the authoring agent must **fix every P0 and P1 finding** surfaced by the reviewing sub-agents. Fixing is the default. The only exceptions are a finding that is **blocked** (it cannot be fixed, or the fix would conflict with an explicit user requirement) or **invalid** (factually wrong): escalate it to the user for review, with evidence. The authoring agent must not defer or reject a P0 or P1 finding on its own.
 - Lower-priority (`P2` and lower) findings may be accepted or rejected based on whether they are worth making.
 - If any fixes are made, commit and push file changes to the pull request branch (or update PR metadata as needed), re-running relevant verification checks after the edits.
 
@@ -38,7 +41,10 @@ When reporting completed work to the user, the authoring agent must include a re
 
 - **Surfaced findings**: What each reviewing sub-agent raised (with severities and references to the posted PR reviews).
 - **Accepted changes**: Which findings were accepted and how they were resolved.
+- **Escalated findings**: Which `P0`/`P1` findings were blocked or invalid, with the evidence (or explicitly state `None`).
 - **Rejected changes**: Which `P2` and lower findings were rejected as not worth making and why (or explicitly state `None` if no findings were raised or all findings were accepted).
+
+<!-- /agent-harness:clauses -->
 
 ## Site Style Guide
 
