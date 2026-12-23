@@ -1,7 +1,17 @@
 import { createHash } from 'node:crypto';
 import matter from 'gray-matter';
 
-const HEAD_RE = /^---[ \t]*\r?\n((?:.*\r?\n)*?)---[ \t]*(?:\r?\n|$)(?:[ \t]*\r?\n)*/;
+const HEAD_RE = /^---[ \t]*\n((?:.*\n)*?)---[ \t]*(?:\n|$)(?:[ \t]*\n)*/;
+
+/** The text without a byte order mark and with `\n` line ends, and how to put both back. */
+function normalize(raw) {
+  const mark = raw.startsWith('\ufeff') ? '\ufeff' : '';
+  const crlf = raw.includes('\r\n');
+  return {
+    text: raw.slice(mark.length).replace(/\r\n/g, '\n'),
+    restore: (text) => mark + (crlf ? text.replace(/\n/g, '\r\n') : text),
+  };
+}
 
 export function formatDateYmd(value) {
   if (!value) return '';
@@ -41,10 +51,11 @@ function readFields(data, slug) {
 }
 
 export function parsePost(raw, slug) {
-  const head = HEAD_RE.exec(raw)?.[0] ?? '';
+  const { text } = normalize(raw);
+  const head = HEAD_RE.exec(text)?.[0] ?? '';
   return {
-    frontmatter: readFields(matter(raw).data ?? {}, slug),
-    body: raw.slice(head.length),
+    frontmatter: readFields(matter(text).data ?? {}, slug),
+    body: text.slice(head.length),
     version: createHash('sha1').update(raw).digest('hex'),
   };
 }
@@ -63,20 +74,21 @@ export function createPost(frontmatter, body) {
 
 /** Write new content into an existing file. Frontmatter lines that did not change keep their text. */
 export function updatePost(raw, slug, frontmatter, body) {
-  const head = HEAD_RE.exec(raw);
-  if (!head) return createPost(frontmatter, body);
+  const { text, restore } = normalize(raw);
+  const head = HEAD_RE.exec(text);
+  if (!head) return restore(createPost(frontmatter, body));
 
-  const before = readFields(matter(raw).data ?? {}, slug);
+  const before = readFields(matter(text).data ?? {}, slug);
   let yaml = head[1];
   for (const [key, write] of Object.entries(FIELDS)) {
     if (write(before[key]) === write(frontmatter[key])) continue;
     const value = write(frontmatter[key]);
     const line = value === null ? '' : `${key}: ${value}\n`;
     // A value can go on over indented lines.
-    const entry = new RegExp(`^${key}[ \\t]*:.*(?:\\n(?:[ \\t]+.*|(?=\\n)))*(?:\\n|$)`, 'm');
+    const entry = new RegExp(`^(["']?)${key}\\1[ \\t]*:.*(?:\\n(?:[ \\t]+.*|(?=\\n)))*(?:\\n|$)`, 'm');
     yaml = entry.test(yaml) ? yaml.replace(entry, () => line) : `${yaml}${line}`;
   }
-  const start = raw.indexOf('\n') + 1;
+  const start = text.indexOf('\n') + 1;
   const tail = head[0].slice(start + head[1].length);
-  return `${raw.slice(0, start)}${yaml}${tail}${withTrailingNewline(body)}`;
+  return restore(`${text.slice(0, start)}${yaml}${tail}${withTrailingNewline(body)}`);
 }

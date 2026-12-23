@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { isIP } from 'node:net';
 import path from 'node:path';
 import { createPost, formatDateYmd, parsePost, updatePost } from './post-file.mjs';
 
@@ -23,6 +24,14 @@ function toAstroUrlSlug(fileSlug) {
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '')
     .replace(/^-+|-+$/g, '');
+}
+
+/** Any page in the browser can send requests here, and this API writes files. */
+function isOwnRequest({ headers }) {
+  const host = headers.host ?? '';
+  const name = host.replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  const local = name === 'localhost' || name.endsWith('.localhost') || isIP(name) !== 0;
+  return local && (!headers.origin || headers.origin.replace(/^https?:\/\//, '') === host);
 }
 
 function describePost(slug, ext, raw) {
@@ -108,6 +117,10 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
 
         if (!pathname.startsWith('/__editor/api/')) {
           return next();
+        }
+
+        if (!isOwnRequest(req)) {
+          return sendJson(res, 403, { error: 'Not allowed from another site' });
         }
 
         try {
