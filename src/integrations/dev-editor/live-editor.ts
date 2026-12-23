@@ -4,11 +4,13 @@ import { EditorView } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { Crepe } from '@milkdown/crepe';
 import { editorViewCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core';
-import { insertHrInputRule, remarkPreserveEmptyLinePlugin } from '@milkdown/kit/preset/commonmark';
+import { emphasisStarInputRule, insertHrInputRule, remarkPreserveEmptyLinePlugin } from '@milkdown/kit/preset/commonmark';
 import { remarkGFMPlugin } from '@milkdown/kit/preset/gfm';
 import { tableBlockConfig } from '@milkdown/kit/component/table-block';
+import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { Selection } from '@milkdown/kit/prose/state';
 import type { Nodes, Text } from 'mdast';
+import { gfmTableToMarkdown } from 'mdast-util-gfm-table';
 import type { Handle, Join } from 'mdast-util-to-markdown';
 import { markdownInput } from './markdown-input';
 import { Islands, openMdx, useMdx } from './mdx';
@@ -51,6 +53,19 @@ const joinEmptyParagraphs: Join = (left, right) =>
 const writeText: Handle = (node: Text, _parent, state, info) =>
   state.safe(node.value, info).replace(/\\\[(?![\^ xX]\]|\^)([^[\]\\]*)\](?![[(:\\])/g, '[$1]');
 
+/** Writes `| --- |` below the header, as people do, where the default is `| - |`. */
+const tableAsIs = gfmTableToMarkdown({ tablePipeAlign: false }).handlers!.table!;
+const writeTable: Handle = (...args) =>
+  tableAsIs(...args).replace(/\n.*/, (delimiters) => delimiters.replace(/-+/g, '---'));
+
+/** A rendered formula hides its source until the source has the focus. See `editor.css`. */
+function openFormula(event: MouseEvent) {
+  const formula = (event.target as Element).closest('.milkdown-code-block .preview-panel');
+  if (!formula) return;
+  event.preventDefault();
+  formula.closest('.milkdown-code-block')!.querySelector<HTMLElement>('.cm-content')?.focus();
+}
+
 export interface LiveEditorOptions {
   root: HTMLElement;
   body: string;
@@ -64,10 +79,14 @@ export interface LiveEditorOptions {
 export class LiveEditor {
   readonly #crepe: Crepe;
   readonly #prelude: string;
+  /** What was opened, returned as it is until something changes. */
+  readonly #original: string;
+  #opened: ProseNode | null = null;
 
-  private constructor(crepe: Crepe, prelude: string) {
+  private constructor(crepe: Crepe, prelude: string, original: string) {
     this.#crepe = crepe;
     this.#prelude = prelude;
+    this.#original = original;
   }
 
   /** Rejects when `body` is not valid MDX. The error has the line in `body`. */
@@ -91,20 +110,20 @@ export class LiveEditor {
           inlineOnUpload: uploadImage,
           blockOnUpload: uploadImage,
         },
-        [Crepe.Feature.CodeMirror]: { languages, theme: codeTheme, previewOnlyByDefault: true },
+        [Crepe.Feature.CodeMirror]: { languages, theme: codeTheme },
         [Crepe.Feature.Latex]: { katexOptions: { throwOnError: false } },
       },
     });
 
     // An empty paragraph is a pause in typing, not a `<br />` for the file.
-    await crepe.editor.remove([...remarkPreserveEmptyLinePlugin, insertHrInputRule].flat());
+    await crepe.editor.remove([...remarkPreserveEmptyLinePlugin, insertHrInputRule, emphasisStarInputRule].flat());
     crepe.editor
       .config((ctx) => {
         ctx.update(remarkStringifyOptionsCtx, (prev) => ({
           ...prev,
           bullet: '-' as const,
           rule: '-' as const,
-          handlers: { ...prev.handlers, text: writeText },
+          handlers: { ...prev.handlers, text: writeText, table: writeTable },
           join: [...(prev.join ?? []), joinEmptyParagraphs],
         }));
         // Lining up the columns would change every row for an edit in one cell.
@@ -115,32 +134,42 @@ export class LiveEditor {
     if (islands) useMdx(crepe.editor, islands);
     else crepe.editor.use(htmlView);
 
-    const editor = new LiveEditor(crepe, prelude);
-    let last = editor.#prelude + content;
+    const editor = new LiveEditor(crepe, prelude, body);
+    let last = body;
     crepe.on((listener) => {
-      listener.markdownUpdated((_ctx, markdown) => {
-        const next = prelude + markdown;
+      listener.markdownUpdated(() => {
+        const next = editor.body;
         if (next === last) return;
         last = next;
         onChange(next);
       });
     });
     await crepe.create();
+    editor.#opened = crepe.editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
     // By default the first block is selected as a whole when it is a component, and typing replaces it.
-    crepe.editor.action((ctx) => {
-      const view = ctx.get(editorViewCtx);
-      const start = Selection.findFrom(view.state.doc.resolve(0), 1, true);
-      if (start) view.dispatch(view.state.tr.setSelection(start));
-    });
+    editor.#toStart();
+    root.addEventListener('mousedown', openFormula);
     return editor;
   }
 
   get body(): string {
+    const doc = this.#crepe.editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
+    if (this.#opened?.eq(doc)) return this.#original;
     return this.#prelude + this.#crepe.getMarkdown();
   }
 
+  /** Put the cursor at the start of the text. */
   focus() {
+    this.#toStart();
     this.#crepe.editor.action((ctx) => ctx.get(editorViewCtx).focus());
+  }
+
+  #toStart() {
+    this.#crepe.editor.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      const start = Selection.findFrom(view.state.doc.resolve(0), 1, true);
+      if (start) view.dispatch(view.state.tr.setSelection(start).scrollIntoView());
+    });
   }
 
   destroy() {

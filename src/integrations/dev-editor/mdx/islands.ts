@@ -19,13 +19,15 @@ export class Islands {
     this.#slug = slug;
   }
 
-  static empty(): Islands {
-    return new Islands('');
-  }
-
   static async load(slug: string): Promise<Islands> {
     const islands = new Islands(slug);
-    const res = await fetch(`${PAGE}/${encodeURIComponent(slug)}/`, { cache: 'no-store' });
+    const get = () => fetch(`${PAGE}/${encodeURIComponent(slug)}/`, { cache: 'no-store' });
+    let res = await get();
+    // Astro needs a moment to notice a post that was just created or renamed.
+    for (let i = 0; i < 5 && res.status === 404; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      res = await get();
+    }
     if (!res.ok) throw new Error(`Components could not be rendered (${res.status})`);
     islands.#read(new DOMParser().parseFromString(await res.text(), 'text/html'));
     return islands;

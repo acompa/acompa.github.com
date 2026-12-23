@@ -6,7 +6,7 @@ import remarkMdx from 'remark-mdx';
 import type { Islands } from './islands';
 import { remarkMdxNodes, type AtomKind } from './remark-mdx-nodes';
 
-type Spans = [number, number][];
+type Spans = ([number, number] | null)[];
 
 const attr = (dom: HTMLElement, name: string) => dom.getAttribute(`data-${name}`) ?? '';
 
@@ -95,7 +95,8 @@ function untouchedChildren(ctx: Ctx, node: ProseNode): (string | null)[] {
     for (let i = next; i < usable.childCount; i++) {
       if (!usable.child(i).eq(child)) continue;
       next = i + 1;
-      return source.slice(...spans[i]!);
+      const span = spans[i];
+      return span ? source.slice(...span) : null;
     }
     return null;
   });
@@ -166,34 +167,51 @@ export const mdxTextElementSchema = $nodeSchema('mdx_text_element', () => ({
 }));
 
 /** An inline element renders as its own tag, so `<a class="x">` looks like it does in the post. */
-export const mdxInlineSchema = (islands: Islands) =>
-  $markSchema('mdx_inline', () => ({
-    attrs: tagAttrs,
+export const mdxInlineSchema = (islands: Islands) => {
+  type Tag = { open: string; close: string; id: string };
+  const around: Tag[] = [];
+  return $markSchema('mdx_inline', () => ({
+    attrs: { ...tagAttrs, id: { default: '', validate: 'string' } },
     inclusive: false,
     excludes: '',
-    parseDOM: [{ tag: '[data-type="mdx_inline"]', getAttrs: tagsFromDom }],
+    // Before the rules for links, bold and code, which the element may look like.
+    parseDOM: [
+      {
+        tag: '[data-type="mdx_inline"]',
+        priority: 200,
+        getAttrs: (dom) => ({ ...tagsFromDom(dom), id: attr(dom, 'id') }),
+      },
+    ],
     toDOM: (mark) => {
       const dom = islands.shell(mark.attrs.open) ?? document.createElement('span');
       dom.dataset.type = 'mdx_inline';
       dom.dataset.open = mark.attrs.open;
       dom.dataset.close = mark.attrs.close;
+      dom.dataset.id = mark.attrs.id;
       return { dom, contentDOM: dom };
     },
     parseMarkdown: {
       match: (node) => node.type === 'mdxInline',
       runner: (state, node, type) => {
-        state.openMark(type, { open: node.open, close: node.close });
+        const { open, close, id } = node as unknown as Tag;
+        state.openMark(type, { open, close, id });
+        around.push({ open, close, id });
         state.next(node.children);
+        around.pop();
+        // This closes the elements around it too.
         state.closeMark(type);
+        for (const attrs of around) state.openMark(type, attrs);
       },
     },
     toMarkdown: {
       match: (mark) => mark.type.name === 'mdx_inline',
       runner: (state, mark) => {
-        state.withMark(mark, 'mdxInline', undefined, { open: mark.attrs.open, close: mark.attrs.close });
+        const { open, close, id } = mark.attrs;
+        state.withMark(mark, 'mdxInline', undefined, { open, close, id });
       },
     },
   }));
+};
 
 export const mdxSyntax = $remark('remarkMdx', () => remarkMdx);
 export const mdxNodes = $remark('remarkMdxNodes', () => remarkMdxNodes);

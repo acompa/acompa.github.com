@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { islandsDocument } from './islands.mjs';
-import { parseMdx, splitPrelude } from './mdx/jsx-source.mjs';
+import { nodeSource, parseMdx, splitPrelude } from './mdx/jsx-source.mjs';
 import { createPost, parsePost, updatePost } from './post-file.mjs';
 
 const blogDir = new URL('../../src/content/blog/', import.meta.url);
@@ -32,6 +32,18 @@ test('a frontmatter change rewrites only its own line', () => {
   assert.equal(unlisted, raw.replace('draft: true\n', 'draft: true\nunlisted: true\n'));
 });
 
+test('Windows line ends, a byte order mark and quoted keys are kept', () => {
+  const unix = '---\n"title": "T"\ndescription: >\n  Two\n  lines\npubDate: 2026-01-02\n---\n\nBody\n';
+  const raw = `\ufeff${unix.replace(/\n/g, '\r\n')}`;
+  const { frontmatter, body } = parsePost(raw, 'x');
+  assert.equal(body, 'Body\n');
+  assert.equal(updatePost(raw, 'x', frontmatter, body), raw);
+
+  const saved = updatePost(raw, 'x', { ...frontmatter, title: 'New', description: 'One' }, 'Text\n');
+  const wanted = '---\ntitle: "New"\ndescription: "One"\npubDate: 2026-01-02\n---\n\nText\n';
+  assert.equal(saved, `\ufeff${wanted.replace(/\n/g, '\r\n')}`);
+});
+
 test('a new post reads back as it was written', () => {
   const fields = { title: 'A "b"', description: '', pubDate: '2026-01-02', draft: true };
   const { frontmatter, body } = parsePost(createPost(fields, 'Hi'), 'x');
@@ -54,4 +66,18 @@ test('each distinct tag is rendered once, with a slot in place of its content', 
   assert.match(doc, /^import A from ".\/A.astro";/);
   assert.match(doc, /<A x="1"><mdx-slot><\/mdx-slot><\/A>/);
   assert.doesNotMatch(doc, /One|Two/);
+});
+
+test('a component is read without the prefix of the list or quote that holds it', () => {
+  const component = '<A\n  x={`1\n    2`}\n/>';
+  const inside = (prefix, rest) => {
+    const body = `${prefix}${component.replaceAll('\n', `\n${rest}`)}\n`;
+    let node = parseMdx(body);
+    while (node.type !== 'mdxJsxFlowElement') node = node.children[0];
+    return nodeSource(node, body);
+  };
+  assert.equal(inside('', ''), component);
+  assert.equal(inside('- ', '  '), component);
+  assert.equal(inside('> ', '> '), component);
+  assert.equal(inside('> - ', '>   '), component);
 });

@@ -739,15 +739,19 @@ input {
 }
 
 .milkdown li[data-item-type='task'] {
+  position: relative;
   list-style: none;
 }
 
-.milkdown li[data-item-type='task'] > p:first-child::before {
-  content: '☐ ';
+.milkdown li[data-item-type='task']::before {
+  content: '☐';
+  position: absolute;
+  left: -1.3em;
+  cursor: pointer;
 }
 
-.milkdown li[data-item-type='task'][data-checked='true'] > p:first-child::before {
-  content: '☑ ';
+.milkdown li[data-item-type='task'][data-checked='true']::before {
+  content: '☑';
 }
 
 /* Code blocks look like `.code-block` in the post, with the tools on hover. */
@@ -788,12 +792,32 @@ input {
   cursor: pointer;
 }
 
-/* A formula without its source open looks like it does in the post. */
-.milkdown .milkdown-code-block:has(.codemirror-host.hidden) {
+/* A formula looks like it does in the post until its source has the focus. */
+.milkdown .milkdown-code-block .tools .tools-button-group .preview-toggle-button {
+  display: none;
+}
+
+.milkdown .milkdown-code-block .preview-panel {
+  cursor: pointer;
+}
+
+.milkdown .milkdown-code-block:has(.preview-panel):not(:focus-within) {
+  margin: 0;
   padding: 0;
   border: 0;
   background: none;
   font-size: inherit;
+}
+
+.milkdown .milkdown-code-block:has(.preview-panel):not(:focus-within) .codemirror-host {
+  position: absolute;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.milkdown .milkdown-code-block:has(.preview-panel):not(:focus-within) :is(.preview-divider, .preview-label) {
+  display: none;
 }
 
 .milkdown dl[data-type='footnote_definition'] {

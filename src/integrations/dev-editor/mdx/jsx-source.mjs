@@ -28,18 +28,36 @@ export function isExpression(node) {
 }
 
 /**
+ * The source of `node` without what its list, quote or indentation puts in front of
+ * each line. Whatever holds the node adds that again when it is written.
+ */
+export function nodeSource(node, source) {
+  const from = node.position.start.offset;
+  const text = source.slice(from, node.position.end.offset);
+  const line = source.slice(source.lastIndexOf('\n', from - 1) + 1, from);
+  const before = /^(?:[ \t>]|[-+*][ \t]|\d+[.)][ \t])*/.exec(line)[0];
+  if (!before || !text.includes('\n')) return text;
+  const quotes = before.split('>').length - 1;
+  const quoted = new RegExp(`^(?:[ \\t]*>){0,${quotes}}`);
+  const indent = new RegExp(`^[ \\t]{0,${before.length - before.lastIndexOf('>') - 1}}`);
+  return text.replace(/\n(.*)/g, (_, next) => `\n${next.replace(quoted, '').replace(indent, '')}`);
+}
+
+/**
  * `key` is the opening tag for an element with content and the whole element
  * otherwise. What a component renders around its slot depends on nothing else.
  */
 export function jsxParts(node, source) {
-  const from = node.position.start.offset;
-  const to = node.position.end.offset;
   const children = node.children ?? [];
   if (children.length === 0) {
-    return { key: source.slice(from, to), open: source.slice(from, to), close: '' };
+    const whole = nodeSource(node, source);
+    return { key: whole, open: whole, close: '' };
   }
-  const open = source.slice(from, children[0].position.start.offset).trimEnd();
-  const close = source.slice(children[children.length - 1].position.end.offset, to).trimStart();
+  const { start, end } = node.position;
+  const last = children[children.length - 1].position.end.offset;
+  const open = nodeSource({ position: { start, end: children[0].position.start } }, source)
+    .replace(/[\s>]*$/, '>');
+  const close = source.slice(source.indexOf('</', last), end.offset);
   return { key: open, open, close };
 }
 

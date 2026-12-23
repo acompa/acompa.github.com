@@ -4,11 +4,13 @@ import {
   hrSchema,
   inlineCodeSchema,
   linkSchema,
+  strongSchema,
 } from '@milkdown/kit/preset/commonmark';
 import { footnoteDefinitionSchema, footnoteReferenceSchema } from '@milkdown/kit/preset/gfm';
 import { toggleMark } from '@milkdown/kit/prose/commands';
 import { InputRule, textblockTypeInputRule } from '@milkdown/kit/prose/inputrules';
 import { Plugin, TextSelection } from '@milkdown/kit/prose/state';
+import { markRule } from '@milkdown/kit/prose';
 import { $inputRule, $prose } from '@milkdown/kit/utils';
 
 /** Markdown that Milkdown reads from a file but does not convert while it is typed. */
@@ -59,6 +61,11 @@ const footnoteDefinitionRule = $inputRule(
     }),
 );
 
+/** `*text*`. Milkdown's own rule also takes the stars of `2 * 3 * 4` and `2*3*4`. */
+const emphasisRule = $inputRule((ctx) =>
+  markRule(/(?<![*\w\\])\*((?![*\s])[^*]*[^*\s])\*$/, emphasisSchema.type(ctx)),
+);
+
 /** `---`. Milkdown's own rule leaves the cursor above the line. */
 const ruleRule = $inputRule(
   (ctx) =>
@@ -78,34 +85,97 @@ const codeFenceRule = $inputRule((ctx) =>
   textblockTypeInputRule(/^```([\w+#.-]+)[\s\n]$/, codeBlockSchema.type(ctx), (match) => ({ language: match[1] })),
 );
 
+/** Text up to a closing `marker`, as it is after the cursor when the opening one is typed last. */
+function closedBy(marker: string) {
+  const char = `\\${marker[0]}`;
+  const inner = `[^${char}\\s\\ufffc](?:[^${char}\\ufffc]*[^${char}\\s\\ufffc])?`;
+  // `_` inside a word, as in snake_case, is not a marker.
+  const end = marker[0] === '_' ? '(?!\\w)' : `(?!${char})`;
+  return new RegExp(`^(${inner})${char.repeat(marker.length)}${end}`);
+}
+
 /**
- * A backtick around text that is already there. It works on a selection, and also when the
- * closing backtick was typed before the opening one.
+ * Markers around text that is already there. They work on a selection, and also when the
+ * closing marker was typed before the opening one.
  */
 const surround = $prose((ctx) => {
   const code = inlineCodeSchema.type(ctx);
-  const marks = { '`': code, '*': emphasisSchema.type(ctx), _: emphasisSchema.type(ctx) };
+  const emphasis = emphasisSchema.type(ctx);
+  const strong = strongSchema.type(ctx);
+  const markers = [
+    { marker: '**', mark: strong },
+    { marker: '__', mark: strong },
+    { marker: '*', mark: emphasis },
+    { marker: '_', mark: emphasis },
+    { marker: '`', mark: code },
+  ].map((entry) => ({ ...entry, closed: closedBy(entry.marker) }));
+
   return new Plugin({
     props: {
       handleTextInput(view, from, to, text) {
-        const mark = marks[text as keyof typeof marks];
         const { state } = view;
         const { $from, $to, empty } = state.selection;
-        if (!mark || !$from.sameParent($to) || $from.parent.type.spec.code) return false;
-        if (!empty) return toggleMark(mark)(state, view.dispatch);
-        if (text !== '`' || from !== to) return false;
+        const typed = markers.filter(({ marker }) => marker[0] === text);
+        if (!typed.length || !$from.sameParent($to) || $from.parent.type.spec.code) return false;
 
-        const after = $from.parent.textBetween($from.parentOffset, $from.parent.content.size, undefined, '\ufffc');
-        const word = /^([^`\s\ufffc](?:[^`\ufffc]*[^`\s\ufffc])?)`(?!`)/.exec(after)?.[1];
-        const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc');
-        if (!word || before.endsWith('`') || (before.match(/`/g) ?? []).length % 2 === 1) return false;
-        const end = from + word.length;
-        view.dispatch(state.tr.delete(end, end + 1).addMark(from, end, code.create()));
-        return true;
+        if (!empty) {
+          if (text === '`') return toggleMark(code)(state, view.dispatch);
+          // The first `*` makes the selection italic, and a second one makes it bold.
+          const italic = state.doc.rangeHasMark(from, to, emphasis);
+          const bold = state.doc.rangeHasMark(from, to, strong);
+          const tr = state.tr.removeMark(from, to, emphasis).removeMark(from, to, strong);
+          if (italic) tr.addMark(from, to, strong.create());
+          else if (!bold) tr.addMark(from, to, emphasis.create());
+          view.dispatch(tr);
+          return true;
+        }
+
+        if (from !== to) return false;
+        const { parent, parentOffset } = $from;
+        const before = parent.textBetween(0, parentOffset, undefined, '\ufffc') + text;
+        const after = parent.textBetween(parentOffset, parent.content.size, undefined, '\ufffc');
+        for (const { marker, mark, closed } of typed) {
+          const word = closed.exec(after)?.[1];
+          const outside = before.slice(0, -marker.length);
+          if (!word || !before.endsWith(marker) || outside.endsWith(text)) continue;
+          if (text === '_' && /\w$/.test(outside)) continue;
+          // With an odd number of markers before it, this one closes instead of opens.
+          if ((outside.split(marker).length - 1) % 2 === 1) continue;
+          const end = from + word.length;
+          view.dispatch(
+            state.tr
+              .delete(end, end + marker.length)
+              .addMark(from, end, mark.create())
+              .delete(from - (marker.length - 1), from),
+          );
+          return true;
+        }
+        return false;
       },
     },
   });
 });
+
+/** The checkbox of a task is drawn in the margin of its list item, outside the text. */
+const taskCheckbox = $prose(
+  () =>
+    new Plugin({
+      props: {
+        handleDOMEvents: {
+          mousedown(view, event) {
+            const item = event.target as HTMLElement;
+            if (item.dataset?.itemType !== 'task') return false;
+            const $inside = view.state.doc.resolve(view.posAtDOM(item, 0));
+            event.preventDefault();
+            view.dispatch(
+              view.state.tr.setNodeAttribute($inside.before(), 'checked', !$inside.parent.attrs.checked),
+            );
+            return true;
+          },
+        },
+      },
+    }),
+);
 
 export const markdownInput = [
   linkRule,
@@ -113,5 +183,7 @@ export const markdownInput = [
   footnoteReferenceRule,
   ruleRule,
   codeFenceRule,
+  emphasisRule,
   surround,
+  taskCheckbox,
 ].flat();
