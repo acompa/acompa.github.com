@@ -22,7 +22,7 @@ const plotted = refs
 const noTest = refs.filter((t) => t.refTest === null);
 const passing = plotted.filter((p) => p.mean >= PASS).length;
 
-// Confusion matrix: passes all of its tests (test score 1.0) against passes the judge (mean at or above PASS).
+// Confusion matrix: earns full test credit (test score 1.0) against passes the judge (mean at or above PASS).
 const EPS = 1e-9;
 const allTests = (p: { test: number }) => p.test >= 1 - EPS;
 const judgePass = (p: { mean: number }) => p.mean >= PASS - EPS;
@@ -60,12 +60,12 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
     ></div>
     <div class="swt-matrix-wrap" data-swt-matrix={JSON.stringify(Object.fromEntries(matrix.flatMap((r) => r.cells).map((c) => [c.key, { name: c.name, tasks: c.tasks }])))}>
       <table class="swt-matrix">
-        <caption class="swt-sr-only">The same {plotted.length} reference answers, by whether they pass every test and the judge</caption>
+        <caption class="swt-sr-only">The same {plotted.length} reference answers, by whether they earn full test credit and pass the judge</caption>
         <thead>
           <tr>
             <td></td>
-            <th scope="col">All tests pass</th>
-            <th scope="col">Some tests fail</th>
+            <th scope="col">Full test credit</th>
+            <th scope="col">Partial or none</th>
             <td></td>
           </tr>
         </thead>
@@ -79,7 +79,7 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
                   style={`--swt-cell: ${tint(c.tasks.length)}%`}
                   data-cell={c.key}
                   tabindex="0"
-                  aria-label={`${row.label}, ${c.key[0] === 't' ? 'all tests pass' : 'some tests fail'}: ${c.tasks.length} (${sharePct(c.tasks.length)}), ${c.name}`}
+                  aria-label={`${row.label}, ${c.key[0] === 't' ? 'full test credit' : 'partial or no test credit'}: ${c.tasks.length} (${sharePct(c.tasks.length)}), ${c.name}`}
                 >
                   <span class="swt-cell-name">{c.name}</span>
                   <span class="swt-cell-n">{c.tasks.length}</span>
@@ -101,7 +101,7 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
     </div>
   </div>
   <figcaption class="swt-caption">
-    Each point is a reference answer, placed by its test score and mean judge score. The table splits the same answers by whether they pass every test and the judge; hover over or tap a cell to find its points.
+    Each point is a reference answer, placed by its test score and mean judge score. The table splits the same answers by whether they earn full test credit and pass the judge; hover over or tap a cell to find its points.
   </figcaption>
   <details class="swt-details">
     <summary>Data: all {refs.length} reference answers</summary>
