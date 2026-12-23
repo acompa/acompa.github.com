@@ -10,7 +10,7 @@ Every pull request opened by an agent in this repository must be reviewed by **t
 
 - Once a pull request is opened, immediately spawn **two independent sub-agents** to review it. Automated or external bot reviews do not count toward these two sub-agents.
 - Both reviewing sub-agents must run on the **same model class and reasoning/effort level** as the authoring agent (do not downgrade reviewers to a smaller, faster, or lower-effort model). If the runtime cannot match the model class or effort level (or a reviewer is unavailable), pause and surface that constraint to the user rather than silently downgrading or skipping a reviewer.
-- Provide each reviewer with the PR number/URL, the PR head ref or worktree path (when working in a linked worktree), and the indicated requirements for the pull request (the user request, any linked issue/ticket, the PR description, and applicable repository constraints).
+- Provide each reviewer with the PR number/URL, the PR head ref or worktree path (when working in a linked worktree), and the indicated requirements for the pull request (the user request, including any acceptance criteria and later clarifications, any linked issue/ticket, the PR description, and applicable repository constraints).
 - Reviewers must keep repository files and git state unmodified (no file edits, branch switches, commits, or pushes), while still having the shell/GitHub access needed to inspect the PR and post their review directly on GitHub (do not place them in a network-disabled or no-shell read-only mode that blocks posting).
 - Reviewers must form their findings independently: inspect the PR diff/metadata and repository files at the PR head without reading existing PR reviews or comments until after posting their own review.
 
@@ -33,16 +33,16 @@ Each reviewing sub-agent must independently review the pull request against the 
 
 - Before finishing work or reporting completion, the authoring agent must **fix every P0 and P1 finding** surfaced by the reviewing sub-agents. Fixing is the default. The only exceptions are a finding that is **blocked** (it cannot be fixed, or the fix would conflict with an explicit user requirement) or **invalid** (factually wrong): escalate it to the user for review, with evidence. The authoring agent must not defer or reject a P0 or P1 finding on its own.
 - Lower-priority (`P2` and lower) findings may be accepted or rejected based on whether they are worth making.
-- If any fixes are made, commit and push file changes to the pull request branch (or update PR metadata as needed), re-running relevant verification checks after the edits.
+- If any fixes are made, commit and push file changes to the pull request branch (or update PR metadata as needed), re-running relevant verification checks after the edits. One review round is enough: fixes do not need a new review.
 
 ### 5. Required Reporting
 
 When reporting completed work to the user, the authoring agent must include a review summary covering:
 
 - **Surfaced findings**: What each reviewing sub-agent raised (with severities and references to the posted PR reviews).
-- **Accepted changes**: Which findings were accepted and how they were resolved.
+- **Accepted changes**: Which findings were accepted, how they were resolved, and how the fixes were verified.
 - **Escalated findings**: Which `P0`/`P1` findings were blocked or invalid, with the evidence (or explicitly state `None`).
-- **Rejected changes**: Which `P2` and lower findings were rejected as not worth making and why (or explicitly state `None` if no findings were raised or all findings were accepted).
+- **Rejected changes**: Which `P2` and lower findings were rejected as not worth making and why (or explicitly state `None`).
 
 <!-- /agent-harness:clauses -->
 
