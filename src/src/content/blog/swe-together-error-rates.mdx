@@ -12,16 +12,16 @@ import Trajectory from '../../components/swe-together/Trajectory.astro';
 import TrajStep from '../../components/swe-together/TrajStep.astro';
 import PromptExcerpt from '../../components/PromptExcerpt.astro';
 
-Earlier this year, my research work at Not Diamond involved auditing multi-turn benchmarks for coding agents. These benchmarks increase the realism of a coding task by mimicking user behavior mined from historical sessions, at the expense of increasing the risk that an agent's work will be unfairly assessed.
+Earlier this year, my routing research at Not Diamond involved auditing multi-turn benchmarks for coding agents. These benchmarks increase the realism of a coding task by mimicking user behavior mined from historical sessions, at the expense of increasing the risk that an agent's work will be unfairly assessed. At the time, Not Diamond's router acted based on cache state at every user turn. Simulated harness usage provided a critical tool for assessing our router's Pareto performance in realistic settings.
 
-One of these benchmarks is [SWE-Together](https://togetherbench.com) ([Wu et al., 2026](https://arxiv.org/abs/2606.29957)), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning 25 open-source repositories. Its tasks are distilled from over 11,000 recorded sessions between users and coding agents.[^sources] Each task pins a repository to a specific commit. After each agent turn, a simulated user (an LLM following a script derived from the original session) can stay silent, ask a question, redirect the agent or add requirements. The public leaderboard for SWE-Together now shows results for 23 different models.
+Our eval suite included tasks from [SWE-Together](https://togetherbench.com) ([Wu et al., 2026](https://arxiv.org/abs/2606.29957)), released during the summer of 2026 by Meta. The benchmark includes 109 tasks spanning 25 open-source repositories. Its tasks are distilled from over 11,000 recorded sessions between users and coding agents.[^sources] Each task pins a repository to a specific commit, and a simulated user (driven by an LLM prompted via the task's user simulation instructions) then conveys instructions to the coding agent. Discussion continues until the simulated user has nothing more to say, or the run reaches its turn or time limit. The public leaderboard for SWE-Together now shows results for 23 different models.
 
 I recently audited SWE-Together while preparing to contribute a [Harbor](https://www.harborframework.com) adapter which meets that project's contribution guidelines. During this audit I discovered issues which span three areas:
 1. reference answers, judging rubrics and deterministic tests,
 2. task and environment design leading to unsolvable tasks, and
 3. the design of the simulated user's instructions.
 
-This post focuses on the first two groups, which concern task definition and verification.[^1] One result stands out: only 38 of the 91 reference answers I could test earned full test credit and passed the judge.
+This post focuses on the first two groups of issues, concerning task verification and definition.[^1] One result stands out: only 38 of the 91 reference answers I tested earned full test credit while also passing the judge.
 
 ## Verifying the verifiers
 
@@ -51,7 +51,7 @@ More generally, these non-zero scores mean that the practical scoring floor vari
 
 Doing nothing won't earn credit on the leaderboard, though. The judge's score decides the rankings, and an empty answer always receives a 0.0 there.[^empty-patch]
 
-A quick inspection suggests 15 of these 34 tasks use tests which operate as regression checks. These sorts of checks were not applied universally across the benchmark's 109 tasks, however.
+A brief inspection suggests 15 of these 34 tasks use tests which operate as regression checks. These sorts of checks were not applied universally across the benchmark's 109 tasks, however.
 These tests could have been included as pass-to-pass (P2P) gates, but such a decision would contradict the benchmark's intent and live codebase. Remember that the benchmark scores models through _judging_ scores, and not deterministic test outcomes. Further, deterministic test results are not forwarded to the judge, so any P2P failures will not steer the judge's final score.
 
 ### Reference answers with process requirements
