@@ -1,0 +1,21 @@
+#!/bin/sh
+# Runs the tests before a commit. Skip them once with `git commit --no-verify`.
+set -e
+
+# Git sets these for a hook, and they would redirect git commands that the tests run.
+staged=$(git diff --cached --name-only --no-renames)
+unset $(git rev-parse --local-env-vars)
+
+cd "$(dirname "$0")/../src"
+
+if [ ! -d node_modules ]; then
+  echo 'pre-commit: run `npm install` in src first, or skip the tests with --no-verify.' >&2
+  exit 1
+fi
+
+npm test --silent
+
+# The browser tests take longer, so they only run when the editor or its packages change.
+if echo "$staged" | grep -qE '^src/(integrations/dev-editor/|package(-lock)?\.json$|astro\.config\.mjs$)'; then
+  npm run test:browser --silent
+fi
