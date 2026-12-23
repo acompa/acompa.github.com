@@ -1,4 +1,5 @@
 import type { Editor } from '@milkdown/kit/core';
+import { blockContainerTypes } from '@milkdown/kit/preset/commonmark';
 import { $remark, $view } from '@milkdown/kit/utils';
 import type { Html, List, ListItem, Node, Nodes, Parent, Root } from 'mdast';
 import type { Parser, Plugin } from 'unified';
@@ -124,6 +125,8 @@ function render(open: string) {
 
 export function useHtmlElements(editor: Editor, onRefused: () => void) {
   editor
+    // Without this, a line of HTML inside an element does not fit there, and the parser drops the whole element.
+    .config((ctx) => ctx.update(blockContainerTypes.key, (types) => [...types, 'mdxElement']))
     .use($remark('remarkHtmlElements', () => remarkHtmlElements))
     .use(mdxElementSchema)
     .use($view(mdxElementSchema.node, () => elementView({ render })))

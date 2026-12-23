@@ -5,16 +5,24 @@ import { $prose } from '@milkdown/kit/utils';
 
 /** Editing text never takes away the component or tag around it. That is done in the source. */
 
-const isComponent = (node: ProseNode) => node.type.name.startsWith('mdx_');
+const isHtml = (node: ProseNode) => node.type.name === 'html';
+const isComponent = (node: ProseNode) => node.type.name.startsWith('mdx_') || isHtml(node);
+/** A line of HTML in a `.md` post, such as a video. */
+const isHtmlLine = (node: ProseNode) =>
+  node.isTextblock && node.children.some(isHtml) && node.children.every((child) => isHtml(child) || !child.textContent.trim() && child.isText);
 const tagsIn = (marks: readonly Mark[]) => marks.filter((mark) => mark.type.name === 'mdx_inline');
 
-/** When a component is selected, moves the cursor out of it: to a new paragraph below, or behind it in the line. */
+/** When a component is selected, moves the cursor out of it: to a new paragraph below, or behind it in the line. So for a line of HTML. */
 export function leaveComponent(tr: Transaction): Transaction | null {
   const { selection } = tr;
-  if (!(selection instanceof NodeSelection) || !isComponent(selection.node)) return null;
-  const { to, node } = selection;
-  if (!node.isInline) tr.insert(to, tr.doc.type.schema.nodes.paragraph!.create());
-  return tr.setSelection(TextSelection.create(tr.doc, node.isInline ? to : to + 1));
+  const { $to } = selection;
+  const selected = selection instanceof NodeSelection ? selection.node : null;
+  const inHtmlLine = isHtmlLine($to.parent) && (selected || selection.empty);
+  if (!inHtmlLine && !(selected && (isComponent(selected) || selected.type.name === 'footnote_reference'))) return null;
+  if (selected?.isInline && !inHtmlLine) return tr.setSelection(TextSelection.create(tr.doc, $to.pos));
+  const below = inHtmlLine ? $to.after() : $to.pos;
+  tr.insert(below, tr.doc.type.schema.nodes.paragraph!.create());
+  return tr.setSelection(TextSelection.create(tr.doc, below + 1));
 }
 
 /** Typing while a component is selected goes below it instead of replacing it. */
@@ -74,11 +82,12 @@ export const stayInTag = $prose(
     }),
 );
 
+/** Counts a line of HTML once more, so that joining it with the text next to it is refused too. */
 function countComponents(doc: ProseNode) {
   let count = 0;
   doc.descendants((node) => {
-    if (node.isBlock && isComponent(node)) count += 1;
-    return !node.isTextblock;
+    if (isComponent(node)) count += 1;
+    if (isHtmlLine(node)) count += 1;
   });
   return count;
 }

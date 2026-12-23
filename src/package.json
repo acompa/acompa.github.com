@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "node --test integrations/dev-editor",
+    "test": "node --test integrations/dev-editor/dev-editor.test.mjs",
     "test:browser": "node --test integrations/dev-editor/browser.spec.mjs",
     "astro": "astro",
     "prepare": "git config core.hooksPath .githooks || true",

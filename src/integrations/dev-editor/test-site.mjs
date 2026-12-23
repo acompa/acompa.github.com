@@ -200,6 +200,17 @@ export class EditorPage {
     );
   }
 
+  pasteFile(name, type) {
+    return this.text.evaluate(
+      (root, [fileName, fileType]) => {
+        const data = new DataTransfer();
+        data.items.add(new File(['x'], fileName, { type: fileType }));
+        root.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      },
+      [name, type],
+    );
+  }
+
   /** Saves with the keyboard, and waits for the answer. */
   async save() {
     const answer = this.page.waitForResponse((res) => res.request().method() === 'PUT');

@@ -33,6 +33,26 @@ Do the task.
 Below.
 `;
 
+const EMBED = 'Top\n\n<iframe width="560" height="315" src="about:blank" allowfullscreen=""></iframe>\n\nBelow it\n';
+const FIGURE = `Mid
+
+<figure>
+
+![alt](/a.png)
+
+<!-- note -->
+
+<hr>
+
+Inside
+
+<figcaption>Cap</figcaption>
+
+</figure>
+
+End
+`;
+
 const selectComponent = async (e) => {
   await e.before('Below it');
   await e.press('Backspace');
@@ -366,6 +386,185 @@ const cases = {
     EXCERPT,
     (e) => e.before('Below.').then(() => e.press('Backspace', 'Backspace', 'Backspace')),
   ],
+  'an embed next to an edit': [
+    'md',
+    EMBED,
+    async (e) => {
+      await e.before('Below it');
+      await e.press('Backspace', 'Backspace');
+      await e.after('Top');
+      await e.press('Delete', 'Delete');
+      await e.type('!');
+    },
+    EMBED.replace('Top', 'Top!'),
+  ],
+  'typing while an embed is selected': [
+    'md',
+    EMBED,
+    async (e) => {
+      await e.text.locator('iframe').evaluate((frame) => (frame.style.pointerEvents = 'none'));
+      await e.text.locator('iframe').click({ force: true });
+      await e.type('Under');
+    },
+    EMBED.replace('Below', 'Under\n\nBelow'),
+  ],
+  'typing at the closing tag of HTML in a line': [
+    'md',
+    'Press <kbd>Cmd</kbd> now\n\nLast\n',
+    (e) => e.after('Cmd').then(() => e.type('+S')),
+    (body) => assert.match(body, /^Press <kbd>Cmd(?:\+S<\/kbd>|<\/kbd>\+S) now\n\nLast\n$/),
+  ],
+  'Backspace after a component in a line': [
+    'mdx',
+    `${IMPORT}\nSee this <SocialLinks />, end {1 + 1}.\n\nLast\n`,
+    async (e) => {
+      await e.before(', end');
+      await e.press('Backspace');
+      await e.notice.waitFor();
+    },
+  ],
+  'HTML blocks in an HTML element': [
+    'md',
+    FIGURE,
+    async (e) => {
+      await e.after('Mid');
+      await e.type('!');
+      await e.after('Inside');
+      await e.type('?');
+    },
+    FIGURE.replace('Mid', 'Mid!').replace('Inside', 'Inside?'),
+  ],
+
+  'a footnote whose note is written later': [
+    'md',
+    'Start claim[^1] and \\[^2] more\n\n- a[^3]\n- b\n',
+    async (e) => {
+      await e.after('more');
+      await e.type(' words');
+      await e.after('b');
+      await e.press('Enter', 'Enter');
+      await e.type('[^1]: The note');
+    },
+    'Start claim[^1] and \\[^2] more words\n\n- a[^3]\n- b\n\n[^1]: The note\n',
+  ],
+  'a footnote whose note is written later, in MDX': [
+    'mdx',
+    'Start <b>claim[^1]</b> more\n\nLast\n',
+    (e) => e.after('more').then(() => e.type(' words')),
+    'Start <b>claim[^1]</b> more words\n\nLast\n',
+  ],
+
+  'an image typed on its own line': [
+    'mdx',
+    'Start\n\nLast\n',
+    async (e) => {
+      await e.after('Start');
+      await e.press('Enter');
+      await e.type('![A chart](/images/a_b.png)');
+      await e.text.locator('img').waitFor({ state: 'attached' });
+      await e.type('Next');
+    },
+    'Start\n\n![A chart](/images/a_b.png)\n\nNext\n\nLast\n',
+  ],
+  'an image typed in a line': [
+    'md',
+    'Start\n\nLast\n',
+    (e) => e.after('Start').then(() => e.type(' ![](/a.png "T") end')),
+    'Start ![](/a.png "T") end\n\nLast\n',
+  ],
+  'URLs that are typed': [
+    'md',
+    'Start\n\nLast\n',
+    async (e) => {
+      await e.after('Start');
+      await e.type(' see https://a.com/b_c_d?x=1&y=2, or (https://a.com/Foo_(bar)) now');
+      assert.equal(await e.text.locator('a').count(), 2);
+      await e.press('Enter');
+      await e.type('https://a.com/last');
+      await e.press('Enter');
+      await e.type('and https://a.com/open_one');
+    },
+    'Start see <https://a.com/b_c_d?x=1&y=2>, or (<https://a.com/Foo_(bar)>) now\n\n<https://a.com/last>\n\nand https://a.com/open_one\n\nLast\n',
+  ],
+  'URLs that are typed, in MDX': [
+    'mdx',
+    'Start\n\nLast\n',
+    (e) => e.after('Start').then(() => e.type(' see https://a.com/b_c_d?x=1&y=2 now')),
+    // MDX has no `<https://…>`.
+    'Start see [https://a.com/b_c_d?x=1&y=2](https://a.com/b_c_d?x=1\\&y=2) now\n\nLast\n',
+  ],
+  'links with code and parentheses': [
+    'md',
+    'Start\n\nLast\n',
+    (e) => e.after('Start').then(() => e.type(' [`run()`](https://a.com) and [Foo](https://a.com/Foo_(bar)) x')),
+    'Start [`run()`](https://a.com) and [Foo](https://a.com/Foo_\\(bar\\)) x\n\nLast\n',
+  ],
+  'a pasted image': [
+    'md',
+    'Start\n\nLast\n',
+    async (e) => {
+      await e.after('Start');
+      await e.press('Enter');
+      await e.pasteFile('My shot.png', 'image/png');
+      await e.text.locator('img[src^="/images/"]').waitFor({ state: 'attached' });
+    },
+    (body) => assert.match(body, /^Start\n\n!\[\]\(\/images\/my-shot-\w+\.png\)\n\nLast\n$/),
+  ],
+  'text next to an image with a size in its alt text': [
+    'md',
+    'Start\n\n![0.75](/a.png)\n\n![Alt|0.50](/b.png)\n',
+    (e) => e.after('Start').then(() => e.type('!')),
+    'Start!\n\n![0.75](/a.png)\n\n![Alt|0.50](/b.png)\n',
+  ],
+  'two task items that are joined': [
+    'md',
+    '- [ ] one\n- [x] two\n\nTail\n',
+    async (e) => {
+      await e.after('one');
+      await e.press('Enter');
+      await e.before('two');
+      await e.press('Backspace');
+    },
+    (body) => assert.match(body, /^- \[ \] one\n- \[[ x]\] two\n\nTail\n$/),
+  ],
+  'a table with short rows': [
+    'md',
+    '| a | b | c |\n| --- | --- | --- |\n| r1 | x |\n| r2 | y |\n| r3 | z | w |\n',
+    (e) => e.after('w').then(() => e.type('!')),
+    '| a | b | c |\n| --- | --- | --- |\n| r1 | x | |\n| r2 | y | |\n| r3 | z | w! |\n',
+  ],
+  'a formula with a bar in a table': [
+    'md',
+    '| a | b |\n| --- | --- |\n| one | three |\n',
+    (e) => e.after('one').then(() => e.type(' $P(A|B)$')),
+    '| a | b |\n| --- | --- |\n| one $P(A\\vert B)$ | three |\n',
+  ],
+  'a table that is typed': [
+    'mdx',
+    'Start\n\nLast\n',
+    async (e) => {
+      await e.after('Start');
+      await e.press('Enter');
+      await e.type('| Name | Size |');
+      await e.press('Enter');
+      await e.type('| --- | ---: |');
+      await e.press('Enter');
+      await e.type('one');
+      await e.press('Tab');
+      await e.type('two');
+    },
+    'Start\n\n| Name | Size |\n| --- | ---: |\n| one | two |\n\nLast\n',
+  ],
+  'text next to an embed': [
+    'md',
+    EMBED,
+    async (e) => {
+      const frame = await e.text.locator('iframe').boundingBox();
+      await e.page.mouse.click(frame.x + frame.width + 20, frame.y + frame.height - 5);
+      await e.type('Some **b** x');
+    },
+    EMBED.replace('Below', 'Some **b** x\n\nBelow'),
+  ],
   'HTML that is not closed': [
     'md',
     '<div class="a">\n\nText here\n\n</section>\n\nEnd\n',
@@ -374,8 +573,85 @@ const cases = {
   ],
 };
 
+/** Every kind of block next to the others. Each `wordN` gets an edit, one after the other. */
+const everything = (html) => `Plain word1 with **bold**, *em*, ~~gone~~, \`code\`, [a link](/x "T"), $x_1$ and a note[^n].
+
+## Heading word2
+
+${html}
+
+- item word4
+
+  still word5
+- [x] task word6
+  - nested word7
+
+3. third word8
+4. fourth
+
+> quote word9
+>
+> - in a quote word10
+
+| Head word11 | B |
+| :--- | ---: |
+| cell word12 | \`x\` |
+
+\`\`\`js title="a.js"
+const word13 = {};
+\`\`\`
+
+$$
+x^2
+$$
+
+![alt](/a.png)
+
+---
+
+Last word14 with an open note[^later] and 5 \\* 3 < 20.
+
+[^n]: The note word15
+`;
+const HTML = `<!-- comment -->
+
+<div class="a">
+
+Inside word3 and <kbd>K</kbd>
+
+<p>raw</p>
+
+> in HTML
+
+<details>
+<summary>More</summary>
+
+- hidden
+
+</details>
+
+</div>`;
+const JSX = `<div class="a">
+
+Inside word3 and <kbd>K</kbd>
+
+<SocialLinks />
+
+{/* comment */}
+
+> in JSX
+
+<p>raw <b>text</b></p>
+
+</div>`;
+
 const fileOf = (index, ext) => `case-${index}.${ext}`;
 const posts = Object.fromEntries(Object.values(cases).map(([ext, body], i) => [fileOf(i, ext), body]));
+const EVERYTHING = {
+  'everything.md': everything(HTML),
+  'everything-x.mdx': `${IMPORT}\n${everything(JSX).replace('3 < 20', '3 \\< 20')}`,
+};
+Object.assign(posts, EVERYTHING);
 const flows = ['switch-a', 'switch-b', 'late-a', 'late-b', 'stale-a', 'stale-b', 'undo', 'refuse'];
 for (const name of flows) posts[`${name}.${name === 'refuse' ? 'mdx' : 'md'}`] = name === 'refuse' ? BOX : `Text of ${name}\n`;
 
@@ -383,7 +659,9 @@ let site;
 let browser;
 
 before(async () => {
-  [site, browser] = await Promise.all([startSite(posts), startBrowser()]);
+  // One after the other: a site that starts while the browser fails is never stopped, and the tests hang.
+  browser = await startBrowser();
+  site = await startSite(posts);
   // The first page takes longer, as Vite prepares the packages of the editor.
   await (await EditorPage.open(browser, site, 'undo.md')).close();
 });
@@ -408,11 +686,28 @@ describe('an edit changes only its own text:', { concurrency: 4 }, () => {
     test(name, withEditor(file, {}, async (editor) => {
       await act(editor);
       assert.equal(await editor.save(), 200);
-      assert.equal(site.read(file), wanted);
+      if (typeof wanted === 'function') wanted(site.read(file));
+      else assert.equal(site.read(file), wanted);
       const page = await fetch(`${site.url}/posts/${file.replace(/\.mdx?$/, '')}/`);
       assert.equal(page.status, 200, 'the post builds');
     }));
   });
+});
+
+describe('a post with every kind of block', { concurrency: 2 }, () => {
+  for (const [file, body] of Object.entries(EVERYTHING)) {
+    test(`keeps the rest when each block is edited: ${file}`, withEditor(file, {}, async (editor) => {
+      let wanted = body;
+      for (let i = 1; i <= 15; i += 1) {
+        const word = new RegExp(`word${i}\\b`);
+        await editor.after(`word${i}`);
+        await editor.type('Z');
+        wanted = wanted.replace(word, `word${i}Z`);
+        assert.equal(await editor.save(), 200);
+        assert.equal(site.read(file), wanted, `after an edit at word${i}`);
+      }
+    }));
+  }
 });
 
 /** Holds requests that match until `release` is called. */
