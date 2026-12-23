@@ -21,7 +21,7 @@ I recently audited SWE-Together while preparing to contribute a [Harbor](https:/
 2. task and environment design leading to unsolvable tasks, and
 3. the design of the simulated user's instructions.
 
-This post focuses on the first two groups, which concern task definition and verification.[^1]
+This post focuses on the first two groups, which concern task definition and verification.[^1] One result stands out: only 38 of the 91 reference answers I could test passed both the benchmark's tests and its judge.
 
 ## Verifying the verifiers
 
@@ -363,7 +363,7 @@ It also relies on two rubric goals which pull against each other. One goal asks 
 
 </Scroll>
 
-<p class="swt-caption">The better of my two local Sonnet 5.5 runs. A bug in my adapter cost it `goal_3` ([Appendix F](#appendix-local-runs)).</p>
+<p class="swt-caption">The better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)).</p>
 
 No public trial score has exceeded 0.62 on this task: 13 of 45 trials scored 0.62, and the other 32 scored 0.[^lb-display]
 
@@ -389,7 +389,7 @@ I started this audit with two inexpensive checks: submit nothing, and submit the
 
 ### AI disclosure
 
-I worked on this audit with Claude. I chose the questions and experiments, whch were executed by Claude. I then framed the benchmark's shortcomings across verifiers, simulated users, and tasks + environments, and wrote this post with extensive editing support from Claude. A few counts rest on Claude's reading of the rubrics, which I've noted where they appear. 
+I worked on this audit with Claude. I chose the questions and experiments, which were executed by Claude. I then framed the benchmark's shortcomings across verifiers, simulated users, and tasks + environments, and wrote this post with extensive editing support from Claude. A few counts rest on Claude's reading of the rubrics, which I've noted where they appear. 
 
 I'm responsible for any mistakes.
 
