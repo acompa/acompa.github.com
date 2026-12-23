@@ -1,44 +1,50 @@
+/* In a layer, so that the table styles of the post win. */
+@import '@milkdown/crepe/theme/common/table.css' layer(crepe);
+
+/* Colors, type and everything inside `.prose` come from the site's global.css. */
+
 :root {
-  color-scheme: light dark;
-  --bg: #fffaf7;
   --surface: #f7f1ec;
   --surface-elevated: #ffffff;
-  --text: #1a1a1a;
-  --text-muted: #6b6b6b;
-  --accent: #cc2c4b;
-  --accent-hover: #a82340;
   --accent-soft: rgba(204, 44, 75, 0.12);
-  --border: rgba(0, 0, 0, 0.11);
-  --code-bg: #f5f2ef;
   --danger: #b91c1c;
   --ok: #15803d;
   --warn: #b45309;
   --font-serif: 'Bitter', Georgia, 'Times New Roman', serif;
   --font-mono: 'Overpass Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* vitesse-light, as in astro.config.mjs */
+  --syntax-text: #393a34;
+  --syntax-comment: #a0ada0;
+  --syntax-keyword: #1e754f;
+  --syntax-string: #b56959;
+  --syntax-function: #59873a;
+  --syntax-number: #2f798a;
+  --syntax-type: #2e8f82;
+  --syntax-variable: #b07d48;
+  --syntax-punctuation: #999999;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #161616;
     --surface: #1e1e1e;
     --surface-elevated: #242424;
-    --text: #e0ddd8;
-    --text-muted: #9a9a9a;
-    --accent: #e0455f;
-    --accent-hover: #f25a73;
     --accent-soft: rgba(224, 69, 95, 0.16);
-    --border: rgba(255, 255, 255, 0.11);
-    --code-bg: #1e1e1e;
     --danger: #ef4444;
     --ok: #4ade80;
     --warn: #fbbf24;
-  }
-}
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+    /* vitesse-dark */
+    --syntax-text: #dbd7ca;
+    --syntax-comment: #758575;
+    --syntax-keyword: #4d9375;
+    --syntax-string: #c98a7d;
+    --syntax-function: #80a665;
+    --syntax-number: #4c9a91;
+    --syntax-type: #5da994;
+    --syntax-variable: #bd976a;
+    --syntax-punctuation: #666666;
+  }
 }
 
 [hidden] {
@@ -47,13 +53,18 @@
 
 html,
 body {
-  margin: 0;
-  padding: 0;
   height: 100%;
+  min-height: 0;
   overflow: hidden;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-serif);
+}
+
+body {
+  border-top: 0;
+}
+
+/* Source that does not build yet is reported in `#editor-notice`, not on top of the text. */
+vite-error-overlay {
+  display: none;
 }
 
 /* ── Shell layout ── */
@@ -63,6 +74,15 @@ body {
   flex-direction: column;
   height: 100vh;
   border-top: 4px solid var(--accent);
+}
+
+.topbar,
+.meta-panel,
+.editor-notice,
+.preview-toolbar,
+.post-switcher-popover,
+.studio-dialog {
+  line-height: 1.4;
 }
 
 .topbar {
@@ -482,7 +502,7 @@ input {
 .preview-pane {
   display: flex;
   flex-direction: column;
-  flex: 0 0 clamp(50%, 976px, calc(100% - 360px));
+  flex: 1 1 0;
   min-width: 280px;
   min-height: 0;
   background: var(--bg);
@@ -538,36 +558,9 @@ input {
 /* ── Metadata panel ── */
 
 .meta-panel {
-  padding: 0.85rem 1.25rem 0.6rem;
+  padding: 0.35rem 0.75rem;
   border-bottom: 1px solid var(--border);
-  background: var(--bg);
   flex-shrink: 0;
-}
-
-.title-input {
-  width: 100%;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 1.35rem;
-  font-weight: 700;
-  padding: 0.15rem 0;
-}
-
-.title-input::placeholder {
-  color: var(--text-muted);
-  opacity: 0.6;
-}
-
-.meta-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: 0.4rem;
-  flex-wrap: wrap;
 }
 
 .meta-toggle-btn {
@@ -579,19 +572,6 @@ input {
   font-weight: 600;
   padding: 0.1rem 0;
   cursor: pointer;
-}
-
-.hint-strip {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--text-muted);
-}
-
-.hint-strip code {
-  background: var(--code-bg);
-  padding: 0.08rem 0.3rem;
-  border-radius: 3px;
-  color: var(--text);
 }
 
 .meta-fields {
@@ -638,54 +618,54 @@ input {
   padding-top: 0.2rem;
 }
 
-/* ── Editor scroll area ── */
+/* ── The post ── */
 
 .editor-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
+  padding: 3rem 0 40vh;
 }
 
-.mdx-notice {
-  padding: 0.55rem 1.25rem;
+.editor-notice {
+  padding: 0.55rem 0.75rem;
   background: color-mix(in srgb, var(--warn) 10%, var(--surface));
   border-bottom: 1px solid color-mix(in srgb, var(--warn) 35%, var(--border));
   font-family: var(--font-mono);
-  font-size: 0.74rem;
-  line-height: 1.5;
-  color: var(--text);
+  font-size: 0.78rem;
   flex-shrink: 0;
 }
 
-.mdx-notice code {
-  background: var(--code-bg);
-  padding: 0.06rem 0.28rem;
-  border-radius: 3px;
+.title-input,
+.raw-editor {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: inherit;
 }
 
-.milkdown-host {
-  flex: 1;
-  min-height: 100%;
+.title-input {
+  overflow: hidden;
+  font: inherit;
+}
+
+.title-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.6;
 }
 
 .raw-editor {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  border: none;
-  outline: none;
-  resize: none;
-  padding: 1.5rem 2rem;
-  background: var(--bg);
-  color: var(--text);
+  field-sizing: content;
+  min-height: 60vh;
   font-family: var(--font-mono);
   font-size: 0.9rem;
   line-height: 1.75;
 }
-
-/* ── Milkdown Crepe theme overrides matching acompa.net ── */
 
 .milkdown {
   --crepe-color-background: var(--bg);
@@ -694,71 +674,198 @@ input {
   --crepe-color-surface-low: var(--surface-elevated);
   --crepe-color-on-surface: var(--text);
   --crepe-color-on-surface-variant: var(--text-muted);
-  --crepe-color-outline: var(--border);
+  --crepe-color-outline: var(--text-muted);
   --crepe-color-primary: var(--accent);
   --crepe-color-secondary: var(--accent-soft);
   --crepe-color-on-secondary: var(--text);
   --crepe-color-inverse: var(--text);
   --crepe-color-on-inverse: var(--bg);
-  --crepe-color-inline-code: var(--accent);
+  --crepe-color-inline-code: var(--text);
   --crepe-color-error: var(--danger);
   --crepe-color-hover: var(--surface);
   --crepe-color-selected: var(--accent-soft);
   --crepe-color-inline-area: var(--code-bg);
+  --crepe-base-font-size: 16px;
+  --crepe-font-title: var(--font-mono);
+  --crepe-font-default: var(--font-serif);
+  --crepe-font-code: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --crepe-shadow-1: 0 1px 3px rgba(0, 0, 0, 0.18);
+  --crepe-shadow-2: 0 4px 16px rgba(0, 0, 0, 0.2);
 
-  --crepe-base-font-size: 16.5px;
-  --crepe-font-title: 'Overpass Mono', 'Courier New', monospace;
-  --crepe-font-default: 'Bitter', Georgia, 'Times New Roman', serif;
-  --crepe-font-code: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-
-  background: var(--bg);
-  color: var(--text);
-  min-height: 100%;
+  position: relative;
 }
 
 .milkdown .ProseMirror {
-  padding: 1.5rem 2.25rem 6rem;
-  max-width: 780px;
-  margin: 0 auto;
-  min-height: 100%;
-  font-size: 1.05rem;
-  line-height: 1.8;
+  outline: none;
 }
 
-.milkdown .ProseMirror h1 {
-  font-size: 1.65rem;
-  line-height: 1.3;
-  margin-top: 1.8rem;
+/* Crepe expects these from its own reset, which would also restyle the post. */
+.milkdown :is(milkdown-toolbar, milkdown-slash-menu, milkdown-block-handle, milkdown-link-preview, milkdown-link-edit, milkdown-latex-inline-edit, .milkdown-toolbar, .milkdown-slash-menu, .milkdown-block-handle, .milkdown-link-preview, .milkdown-link-edit, .milkdown-latex-inline-edit, .milkdown-code-block .tools, .milkdown-code-block .language-picker) :is(*, *::before) {
+  margin: 0;
+  padding: 0;
 }
 
-.milkdown .ProseMirror h2 {
-  font-size: 1.35rem;
-  line-height: 1.35;
-  margin-top: 1.75rem;
+.milkdown :is(button, input) {
+  border: none;
+  background: none;
+  box-shadow: none;
+  outline: none;
 }
 
-.milkdown .ProseMirror h3 {
-  font-size: 1.12rem;
-  line-height: 1.35;
-  margin-top: 1.5rem;
+.milkdown .milkdown-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.milkdown .milkdown-code-block .cm-scroller {
-  overflow-x: auto;
-  scrollbar-width: thin;
+.milkdown .ProseMirror-selectednode {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+/* The post sizes columns by their content. */
+.milkdown .milkdown-table-block table.children {
+  table-layout: auto;
+  width: auto;
+}
+
+.milkdown .milkdown-table-block :is(th, td) > p {
+  margin: 0;
+}
+
+/* Tight lists have no paragraphs in the post. */
+.milkdown li[data-spread='false'] > p {
+  margin: 0;
+}
+
+.milkdown li[data-item-type='task'] {
+  list-style: none;
+}
+
+.milkdown li[data-item-type='task'] > p:first-child::before {
+  content: '☐ ';
+}
+
+.milkdown li[data-item-type='task'][data-checked='true'] > p:first-child::before {
+  content: '☑ ';
+}
+
+/* Code blocks look like `.code-block` in the post, with the tools on hover. */
+.milkdown .milkdown-code-block {
+  margin: 1.75rem 0;
+  padding: 1.15rem 1.25rem;
+  border: 1px solid var(--code-border);
+  border-radius: 8px;
+  background: var(--code-block-bg);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.milkdown .milkdown-code-block .tools {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.5rem;
+  z-index: 2;
+  gap: 0.35rem;
+}
+
+.milkdown .milkdown-code-block .tools .language-button {
+  margin: 0;
+}
+
+.milkdown .milkdown-code-block .language-picker {
+  right: 0;
+}
+
+.milkdown .milkdown-code-block:focus-within .language-button {
+  opacity: 1;
 }
 
 .milkdown span[data-type='math_inline'] {
+  padding: 0;
+  color: inherit;
   cursor: pointer;
-  padding: 0 0.15em;
-  border-radius: 3px;
-  transition: background 120ms ease;
 }
 
-.milkdown span[data-type='math_inline']:hover,
-.milkdown span[data-type='math_inline'].ProseMirror-selectednode {
-  background: var(--accent-soft);
-  outline: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+/* A formula without its source open looks like it does in the post. */
+.milkdown .milkdown-code-block:has(.codemirror-host.hidden) {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.milkdown dl[data-type='footnote_definition'] {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0.75rem 0;
+  font-size: 0.92em;
+}
+
+.milkdown dl[data-type='footnote_definition'] dt {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+.milkdown dl[data-type='footnote_definition'] dd {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.milkdown dl[data-type='footnote_definition'] dd > p {
+  margin: 0 0 0.5rem;
+}
+
+.milkdown sup[data-type='footnote_reference'] {
+  color: var(--accent);
+}
+
+/* ── MDX ── */
+
+/* The template of a component has line breaks between its tags. */
+.milkdown [data-mdx] {
+  white-space: normal;
+}
+
+.milkdown [data-mdx-content] {
+  white-space: break-spaces;
+}
+
+.mdx-frame iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+
+.mdx-label,
+.mdx-chip {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.mdx-chip {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+span.mdx-chip {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+.mdx-fallback {
+  margin: 1.5rem 0;
+  padding: 0.5rem 1rem;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
 }
 
 /* ── Preview pane ── */

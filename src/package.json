@@ -7,6 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "test": "node --test integrations/dev-editor",
     "astro": "astro",
     "deploy:staging": "npm run build && gh workflow run deploy-staging.yml",
     "deploy:prod": "npm run build && gh workflow run deploy-prod.yml"
@@ -20,8 +21,18 @@
     "remark-math": "^6.0.0"
   },
   "devDependencies": {
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
     "@milkdown/crepe": "^7.25.0",
+    "@milkdown/kit": "^7.25.0",
     "gray-matter": "^4.0.3",
-    "typescript": "^5.6.2"
+    "mdast-util-to-markdown": "^2.2.6",
+    "remark-gfm": "^4.0.1",
+    "remark-mdx": "^3.1.1",
+    "remark-parse": "^11.0.0",
+    "typescript": "^5.6.2",
+    "unified": "^11.0.5"
   }
 }

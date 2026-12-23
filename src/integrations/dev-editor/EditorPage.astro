@@ -12,9 +12,16 @@
       href="https://fonts.googleapis.com/css2?family=Bitter:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Overpass+Mono:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
+    <link rel="stylesheet" href="/styles/global.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+      integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+"
+      crossorigin="anonymous"
+    />
   </head>
   <body>
-    <div id="editor-app" class="studio" data-layout="split">
+    <div id="editor-app" class="studio" data-layout="write">
       <!-- Top toolbar -->
       <header class="topbar">
         <div class="topbar-left">
@@ -61,13 +68,13 @@
           </button>
 
           <div class="segmented" role="group" aria-label="Editor mode">
-            <button id="mode-wysiwyg-btn" type="button" class="seg-btn" data-active="true">WYSIWYG</button>
-            <button id="mode-raw-btn" type="button" class="seg-btn" data-active="false">Markdown</button>
+            <button id="mode-wysiwyg-btn" type="button" class="seg-btn" data-active="true">Live</button>
+            <button id="mode-raw-btn" type="button" class="seg-btn" data-active="false">Source</button>
           </div>
 
           <div class="segmented" role="group" aria-label="Layout mode">
-            <button id="layout-write-btn" type="button" class="seg-btn" data-active="false">Write</button>
-            <button id="layout-split-btn" type="button" class="seg-btn" data-active="true">Split</button>
+            <button id="layout-write-btn" type="button" class="seg-btn" data-active="true">Write</button>
+            <button id="layout-split-btn" type="button" class="seg-btn" data-active="false">Split</button>
             <button id="layout-preview-btn" type="button" class="seg-btn" data-active="false">Preview</button>
           </div>
         </div>
@@ -87,23 +94,10 @@
         <!-- Workspace: editor + resizable divider + live Astro preview -->
         <div class="workspace" id="workspace">
           <section class="editor-pane" id="editor-pane">
-            <!-- Frontmatter metadata header -->
             <div class="meta-panel">
-              <input
-                id="meta-title"
-                class="title-input"
-                type="text"
-                placeholder="Post title…"
-                autocomplete="off"
-              />
-              <div class="meta-bar">
-                <button id="toggle-meta-btn" type="button" class="meta-toggle-btn" aria-expanded="false">
-                  Metadata ▾
-                </button>
-                <span class="hint-strip">
-                  Inline math: <code>$x^2$</code> · Block math: <code>$$</code> + space · Blocks: <code>/</code> · Save: <code>⌘S</code>
-                </span>
-              </div>
+              <button id="toggle-meta-btn" type="button" class="meta-toggle-btn" aria-expanded="false">
+                Metadata ▾
+              </button>
               <div id="meta-fields" class="meta-fields" hidden>
                 <label class="meta-field meta-field-wide">
                   <span>Description</span>
@@ -131,19 +125,26 @@
               </div>
             </div>
 
-            <!-- Editor surfaces -->
+            <div id="editor-notice" class="editor-notice" role="status" hidden></div>
+
+            <!-- The post, laid out as in src/pages/posts/[slug].astro -->
             <div class="editor-scroll" id="editor-scroll">
-              <div id="mdx-notice" class="mdx-notice" role="status" hidden>
-                <strong>MDX raw mode:</strong> WYSIWYG is disabled for <code>.mdx</code> posts so <code>import</code>/<code>export</code> lines and JSX components are preserved byte-for-byte.
+              <div class="container">
+                <article class="prose" id="post-article" data-mode="wysiwyg">
+                  <header>
+                    <div class="post-meta-row"><time id="post-date"></time></div>
+                    <h1><textarea id="meta-title" class="title-input" rows="1" placeholder="Post title" aria-label="Post title" autocomplete="off"></textarea></h1>
+                  </header>
+                  <div id="milkdown-root"></div>
+                  <textarea
+                    id="raw-editor"
+                    class="raw-editor"
+                    spellcheck="true"
+                    aria-label="Post source"
+                    hidden
+                  ></textarea>
+                </article>
               </div>
-              <div id="milkdown-root" class="milkdown-host"></div>
-              <textarea
-                id="raw-editor"
-                class="raw-editor"
-                spellcheck="true"
-                placeholder="Write Markdown with $inline$ or $$block$$ LaTeX…"
-                hidden
-              ></textarea>
             </div>
           </section>
 
@@ -204,6 +205,15 @@
         </div>
         <ul id="post-list" class="post-switcher-list"></ul>
       </div>
+
+      <dialog id="stale-dialog" class="studio-dialog">
+        <h2>This post changed on disk</h2>
+        <p>Something else edited the file after you opened it. Your edits here are not saved yet.</p>
+        <div class="dialog-actions">
+          <button id="stale-overwrite-btn" type="button" class="danger-btn">Keep my version</button>
+          <button id="stale-reload-btn" type="button" class="primary-btn">Load the file</button>
+        </div>
+      </dialog>
 
       <!-- New Draft modal -->
       <dialog id="new-post-dialog" class="studio-dialog">

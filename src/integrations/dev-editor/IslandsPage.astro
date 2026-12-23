@@ -1,0 +1,52 @@
+---
+import { fileURLToPath } from 'node:url';
+import { islandsModule } from './islands.mjs';
+
+/**
+ * Every component instance of one MDX post, each rendered on its own with a
+ * placeholder for its content. The editor puts these around the text it edits.
+ * With `?only=<n>` in the address, only that instance stays on the page.
+ */
+export async function getStaticPaths() {
+  const posts = import.meta.glob('/src/content/blog/*.mdx', { query: '?raw' });
+  return Object.keys(posts).map((file) => ({
+    params: { slug: file.split('/').pop()!.replace(/\.mdx$/, '') },
+  }));
+}
+
+const { slug } = Astro.params;
+const blogDir = fileURLToPath(new URL('../../src/content/blog', import.meta.url));
+const id = await islandsModule(blogDir, slug);
+const { default: assets } = await import(/* @vite-ignore */ `${id}?astroPropagatedAssets`);
+const { Content } = await assets.getMod();
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Components of {slug}</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bitter:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Overpass+Mono:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles/global.css" />
+    {assets.collectedStyles.map((css: string) => <style is:inline data-island-style set:html={css} />)}
+    <style is:inline>
+      body { border: 0; min-height: 0; overflow: hidden; display: flow-root; }
+      mdx-island { display: block; }
+      astro-dev-toolbar { display: none; }
+    </style>
+  </head>
+  <body>
+    <article class="prose"><Content /></article>
+    <script is:inline>
+      const only = new URLSearchParams(location.search).get('only');
+      if (only !== null) {
+        document.querySelectorAll('mdx-island').forEach((el, i) => {
+          if (i !== Number(only)) el.remove();
+        });
+      }
+    </script>
+  </body>
+</html>
