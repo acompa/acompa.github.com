@@ -1,0 +1,82 @@
+import { createHash } from 'node:crypto';
+import matter from 'gray-matter';
+
+const HEAD_RE = /^---[ \t]*\r?\n((?:.*\r?\n)*?)---[ \t]*(?:\r?\n|$)(?:[ \t]*\r?\n)*/;
+
+export function formatDateYmd(value) {
+  if (!value) return '';
+  if (value instanceof Date && !Number.isNaN(value.valueOf())) {
+    return value.toISOString().slice(0, 10);
+  }
+  const str = String(value).trim();
+  const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (match) return match[1];
+  const parsed = new Date(str);
+  return Number.isNaN(parsed.valueOf()) ? '' : parsed.toISOString().slice(0, 10);
+}
+
+const quoted = (value) => JSON.stringify(String(value ?? ''));
+
+/** The frontmatter keys the editor manages, and how each is written. `null` leaves the key out. */
+const FIELDS = {
+  title: (value) => quoted(value || 'Untitled'),
+  description: quoted,
+  pubDate: (value) => formatDateYmd(value) || formatDateYmd(new Date()),
+  updatedDate: (value) => formatDateYmd(value) || null,
+  heroImage: (value) => (String(value ?? '').trim() ? quoted(String(value).trim()) : null),
+  draft: (value) => (value === true ? 'true' : null),
+  unlisted: (value) => (value === true ? 'true' : null),
+};
+
+function readFields(data, slug) {
+  return {
+    title: typeof data.title === 'string' ? data.title : slug,
+    description: typeof data.description === 'string' ? data.description : '',
+    pubDate: formatDateYmd(data.pubDate) || formatDateYmd(new Date()),
+    updatedDate: formatDateYmd(data.updatedDate),
+    heroImage: typeof data.heroImage === 'string' ? data.heroImage : '',
+    draft: Boolean(data.draft),
+    unlisted: Boolean(data.unlisted),
+  };
+}
+
+export function parsePost(raw, slug) {
+  const head = HEAD_RE.exec(raw)?.[0] ?? '';
+  return {
+    frontmatter: readFields(matter(raw).data ?? {}, slug),
+    body: raw.slice(head.length),
+    version: createHash('sha1').update(raw).digest('hex'),
+  };
+}
+
+function withTrailingNewline(body) {
+  return body === '' || body.endsWith('\n') ? body : `${body}\n`;
+}
+
+export function createPost(frontmatter, body) {
+  const lines = Object.entries(FIELDS)
+    .map(([key, write]) => [key, write(frontmatter[key])])
+    .filter(([, value]) => value !== null)
+    .map(([key, value]) => `${key}: ${value}`);
+  return ['---', ...lines, '---', ''].join('\n') + withTrailingNewline(body);
+}
+
+/** Write new content into an existing file. Frontmatter lines that did not change keep their text. */
+export function updatePost(raw, slug, frontmatter, body) {
+  const head = HEAD_RE.exec(raw);
+  if (!head) return createPost(frontmatter, body);
+
+  const before = readFields(matter(raw).data ?? {}, slug);
+  let yaml = head[1];
+  for (const [key, write] of Object.entries(FIELDS)) {
+    if (write(before[key]) === write(frontmatter[key])) continue;
+    const value = write(frontmatter[key]);
+    const line = value === null ? '' : `${key}: ${value}\n`;
+    // A value can go on over indented lines.
+    const entry = new RegExp(`^${key}[ \\t]*:.*(?:\\n(?:[ \\t]+.*|(?=\\n)))*(?:\\n|$)`, 'm');
+    yaml = entry.test(yaml) ? yaml.replace(entry, () => line) : `${yaml}${line}`;
+  }
+  const start = raw.indexOf('\n') + 1;
+  const tail = head[0].slice(start + head[1].length);
+  return `${raw.slice(0, start)}${yaml}${tail}${withTrailingNewline(body)}`;
+}

@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import matter from 'gray-matter';
+import { createPost, formatDateYmd, parsePost, updatePost } from './post-file.mjs';
 
 const SLUG_RE = /^[a-z0-9][a-z0-9._-]*$/i;
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|avif|svg)$/i;
@@ -18,62 +18,6 @@ function isValidSlug(slug) {
   );
 }
 
-function formatDateYmd(value) {
-  if (!value) return '';
-  if (value instanceof Date && !Number.isNaN(value.valueOf())) {
-    return value.toISOString().slice(0, 10);
-  }
-  const str = String(value).trim();
-  const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (match) return match[1];
-  const parsed = new Date(str);
-  if (!Number.isNaN(parsed.valueOf())) {
-    return parsed.toISOString().slice(0, 10);
-  }
-  return '';
-}
-
-function yamlString(val) {
-  return JSON.stringify(String(val ?? ''));
-}
-
-function serializePost(frontmatter, body) {
-  const lines = ['---'];
-  lines.push(`title: ${yamlString(frontmatter.title ?? 'Untitled')}`);
-  lines.push(`description: ${yamlString(frontmatter.description ?? '')}`);
-
-  const pubDate = formatDateYmd(frontmatter.pubDate) || formatDateYmd(new Date());
-  lines.push(`pubDate: ${pubDate}`);
-
-  const updatedDate = formatDateYmd(frontmatter.updatedDate);
-  if (updatedDate) {
-    lines.push(`updatedDate: ${updatedDate}`);
-  }
-
-  const heroImage = typeof frontmatter.heroImage === 'string' ? frontmatter.heroImage.trim() : '';
-  if (heroImage) {
-    lines.push(`heroImage: ${yamlString(heroImage)}`);
-  }
-
-  if (frontmatter.draft === true) {
-    lines.push('draft: true');
-  }
-
-  if (frontmatter.unlisted === true) {
-    lines.push('unlisted: true');
-  }
-
-  lines.push('---', '');
-
-  const normalizedBody = String(body ?? '').replace(/\r\n/g, '\n');
-  const trimmedLeading = normalizedBody.replace(/^\n+/, '');
-  const withTrailingNewline = trimmedLeading.endsWith('\n') || trimmedLeading.length === 0
-    ? trimmedLeading
-    : `${trimmedLeading}\n`;
-
-  return lines.join('\n') + withTrailingNewline;
-}
-
 function toAstroUrlSlug(fileSlug) {
   return String(fileSlug)
     .toLowerCase()
@@ -81,24 +25,8 @@ function toAstroUrlSlug(fileSlug) {
     .replace(/^-+|-+$/g, '');
 }
 
-function parsePostFile(slug, ext, raw) {
-  const parsed = matter(raw);
-  const data = parsed.data ?? {};
-  return {
-    slug,
-    ext,
-    urlSlug: toAstroUrlSlug(slug),
-    frontmatter: {
-      title: typeof data.title === 'string' ? data.title : slug,
-      description: typeof data.description === 'string' ? data.description : '',
-      pubDate: formatDateYmd(data.pubDate) || formatDateYmd(new Date()),
-      updatedDate: formatDateYmd(data.updatedDate),
-      heroImage: typeof data.heroImage === 'string' ? data.heroImage : '',
-      draft: Boolean(data.draft),
-      unlisted: Boolean(data.unlisted),
-    },
-    body: parsed.content.replace(/^\r?\n/, ''),
-  };
+function describePost(slug, ext, raw) {
+  return { slug, ext, urlSlug: toAstroUrlSlug(slug), ...parsePost(raw, slug) };
 }
 
 async function resolveExistingPost(blogDir, slug) {
@@ -195,7 +123,7 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
                 const slug = file.slice(0, -ext.length);
                 const fullPath = safeResolveIn(blogDir, file);
                 const raw = await fs.readFile(fullPath, 'utf8');
-                const parsed = parsePostFile(slug, ext, raw);
+                const parsed = describePost(slug, ext, raw);
                 return {
                   slug: parsed.slug,
                   ext: parsed.ext,
@@ -243,7 +171,7 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
               unlisted: Boolean(payload.frontmatter?.unlisted),
             };
             const body = typeof payload.body === 'string' ? payload.body : '';
-            const content = serializePost(frontmatter, body);
+            const content = createPost(frontmatter, body);
             await fs.writeFile(targetPath, content, 'utf8');
 
             return sendJson(res, 201, {
@@ -292,7 +220,7 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
                 return sendJson(res, 404, { error: `Post "${slug}" not found.` });
               }
               const raw = await fs.readFile(existing.fullPath, 'utf8');
-              return sendJson(res, 200, parsePostFile(slug, existing.ext, raw));
+              return sendJson(res, 200, describePost(slug, existing.ext, raw));
             }
 
             if (req.method === 'PUT') {
@@ -327,7 +255,11 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
                 unlisted: Boolean(payload.frontmatter?.unlisted),
               };
               const body = typeof payload.body === 'string' ? payload.body : '';
-              const content = serializePost(frontmatter, body);
+              const raw = await fs.readFile(existing.fullPath, 'utf8');
+              if (payload.baseVersion && payload.baseVersion !== parsePost(raw, slug).version) {
+                return sendJson(res, 409, { stale: true, error: 'Changed on disk' });
+              }
+              const content = updatePost(raw, slug, frontmatter, body);
 
               await fs.writeFile(targetPath, content, 'utf8');
               if (nextSlug !== slug) {
@@ -344,6 +276,7 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
                 ext: existing.ext,
                 urlSlug: toAstroUrlSlug(nextSlug),
                 frontmatter,
+                version: parsePost(content, nextSlug).version,
               });
             }
 
