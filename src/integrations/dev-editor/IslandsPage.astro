@@ -3,9 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { islandsModule } from './islands.mjs';
 
 /**
- * Every component instance of one MDX post, each rendered on its own with a
+ * Every distinct component tag of one MDX post, each rendered on its own with a
  * placeholder for its content. The editor puts these around the text it edits.
- * With `?only=<n>` in the address, only that instance stays on the page.
+ * With `?only=<n>` in the address, only that one stays on the page.
  */
 export async function getStaticPaths() {
   const posts = import.meta.glob('/src/content/blog/*.mdx', { query: '?raw' });

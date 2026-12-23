@@ -42,7 +42,8 @@ export default function devEditor() {
             const path = window.location.pathname;
             const isEditorPage = path === '/editor' || path === '/editor/';
             const isEditorPreview = new URLSearchParams(window.location.search).has('__editor_preview');
-            if (isEditorPage || isEditorPreview) {
+            const isComponent = path.startsWith('/__editor/islands/');
+            if (isEditorPage || isEditorPreview || isComponent) {
               import.meta.hot.on('vite:beforeFullReload', (payload) => {
                 payload.path = '/__editor-prevent-reload.html';
               });

@@ -156,7 +156,8 @@ let activeFrontmatter: PostFrontmatter = {
 let activeBody = '';
 /** The version of the file that the open post was read from, or last saved as. */
 let activeVersion: string | null = null;
-let editorMode: EditorMode = 'wysiwyg';
+/** The surface that has the text of the open post. `null` while one is being set up. */
+let editorMode: EditorMode | null = null;
 let preferredMode: EditorMode = 'wysiwyg';
 let filterMode: FilterMode = 'all';
 let liveEditor: LiveEditor | null = null;
@@ -168,6 +169,7 @@ let editRevision = 0;
 let postSessionId = 0;
 let openRequestId = 0;
 let mountId = 0;
+let locks = 0;
 let postSwitcherOpen = false;
 let autosaveTimer: number | null = null;
 let slugEditedManually = false;
@@ -386,7 +388,7 @@ async function mountLiveEditor(body: string): Promise<boolean> {
     mdxSlug: activeExt === '.mdx' ? activeSlug : null,
     uploadImage,
     onChange: (next) => {
-      if (id !== mountId) return;
+      if (id !== mountId || next === activeBody) return;
       activeBody = next;
       markDirty();
     },
@@ -402,7 +404,28 @@ async function mountLiveEditor(body: string): Promise<boolean> {
 
 function getCurrentBody(): string {
   if (editorMode === 'raw') return rawEditor.value;
-  return liveEditor?.body ?? activeBody;
+  if (editorMode === 'wysiwyg' && liveEditor) return liveEditor.body;
+  return activeBody;
+}
+
+/** The live editor reports a change a moment after it was typed. */
+function takeUnreportedEdits() {
+  const body = getCurrentBody();
+  if (body === activeBody) return;
+  activeBody = body;
+  markDirty();
+}
+
+/** Nothing can be typed or clicked while the text moves from one surface to another. */
+async function whileLocked<T>(work: () => Promise<T>): Promise<T> {
+  locks += 1;
+  studioEl.inert = true;
+  try {
+    return await work();
+  } finally {
+    locks -= 1;
+    studioEl.inert = locks > 0;
+  }
 }
 
 function markDirty() {
@@ -612,6 +635,9 @@ async function refreshPreview(
 
 async function openPost(slug: string, options: { waitForPreview?: boolean } = {}) {
   const openReq = ++openRequestId;
+  // A field that has the focus would keep the value of the previous post.
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  takeUnreportedEdits();
 
   if (autosaveTimer !== null) {
     window.clearTimeout(autosaveTimer);
@@ -630,6 +656,10 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
     if (!saved) return;
   }
 
+  await whileLocked(() => loadPost(slug, openReq, options));
+}
+
+async function loadPost(slug: string, openReq: number, options: { waitForPreview?: boolean }) {
   cancelPendingPreviewSync();
   postSessionId += 1;
   setSaveStatus('saving', 'Loading…');
@@ -648,6 +678,7 @@ async function openPost(slug: string, options: { waitForPreview?: boolean } = {}
   activeExt = doc.ext === '.mdx' ? '.mdx' : '.md';
   activeUrlSlug = doc.urlSlug;
   activeFrontmatter = { ...doc.frontmatter };
+  editorMode = null;
   activeBody = doc.body;
   activeVersion = doc.version;
   editRevision = 0;
@@ -682,7 +713,9 @@ async function runSave(): Promise<boolean> {
 
   const sessionAtStart = postSessionId;
   const savingRevision = editRevision;
-  const desiredSlug = metaSlugInput.value.trim() || activeSlug;
+  // A slug that is still being typed is not the new name of the file yet.
+  const typingSlug = document.activeElement === metaSlugInput;
+  const desiredSlug = (!typingSlug && metaSlugInput.value.trim()) || activeSlug;
   const renamed = desiredSlug !== activeSlug;
   const body = getCurrentBody();
   activeBody = body;
@@ -855,7 +888,11 @@ function describeError(err: unknown): string {
 async function setEditorMode(nextMode: EditorMode) {
   if (nextMode === editorMode || !activeSlug) return;
   preferredMode = nextMode;
-  activeBody = getCurrentBody();
+  takeUnreportedEdits();
+  await whileLocked(() => switchTo(nextMode));
+}
+
+async function switchTo(nextMode: EditorMode) {
   if (nextMode === 'raw') {
     await showRawEditor();
     return;
@@ -970,6 +1007,8 @@ metaTitleInput.addEventListener('keydown', (event) => {
 document.getElementById('stale-reload-btn')!.addEventListener('click', () => {
   staleDialog.close();
   if (!activeSlug) return;
+  (document.activeElement as HTMLElement | null)?.blur();
+  activeBody = getCurrentBody();
   isDirty = false;
   void openPost(activeSlug);
 });
@@ -1065,6 +1104,7 @@ deletePostBtn.addEventListener('click', async () => {
     activeVersion = null;
     showNotice(null);
     rawEditor.value = '';
+    editorMode = null;
     await unmountLiveEditor();
     updateUrlSlug(null);
     syncMetadataInputs();
@@ -1206,6 +1246,7 @@ splitDivider.addEventListener('dblclick', () => {
 window.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
     e.preventDefault();
+    if (document.activeElement === metaSlugInput) metaSlugInput.blur();
     void saveCurrentPost();
   } else if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
     e.preventDefault();
@@ -1215,6 +1256,11 @@ window.addEventListener('keydown', (e) => {
     setPostSwitcherOpen(false);
     postSwitcherBtn.focus();
   }
+});
+
+window.addEventListener('beforeunload', (e) => {
+  takeUnreportedEdits();
+  if (isDirty) e.preventDefault();
 });
 
 // Boot
