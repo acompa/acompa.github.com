@@ -159,6 +159,30 @@ const surround = $prose((ctx) => {
   });
 });
 
+/** Markdown between backticks is code, so it is not converted. Neither is it while the last backtick is still to come. */
+const literalCode = $prose((ctx) => {
+  const code = inlineCodeSchema.type(ctx);
+  return new Plugin({
+    props: {
+      handleTextInput(view, from, to, text) {
+        const { state } = view;
+        const { $from, $to } = state.selection;
+        const { parent, parentOffset } = $from;
+        if (text === '`' || !$from.sameParent($to) || parent.type.spec.code) return false;
+        let backticks = 0;
+        parent.nodesBetween(0, parentOffset, (node, pos) => {
+          if (node.isText && !code.isInSet(node.marks)) backticks += node.text!.slice(0, parentOffset - pos).split('`').length - 1;
+        });
+        const isFence = parent.textContent.startsWith('```');
+        const isOpen = backticks % 2 === 1 && !isFence;
+        if (!isOpen && !code.isInSet(state.storedMarks ?? $from.marks())) return false;
+        view.dispatch(state.tr.insertText(text, from, to).scrollIntoView());
+        return true;
+      },
+    },
+  });
+});
+
 /** The checkbox of a task is drawn in the margin of its list item, outside the text. */
 const taskCheckbox = $prose(
   () =>
@@ -187,6 +211,7 @@ export const markdownInput = [
   ruleRule,
   codeFenceRule,
   emphasisRule,
+  literalCode,
   surround,
   taskCheckbox,
 ].flat();

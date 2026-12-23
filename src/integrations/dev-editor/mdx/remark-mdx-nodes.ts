@@ -32,7 +32,8 @@ export interface MdxVerbatimNode extends Node {
   value: string;
 }
 
-const isBlank = (node: Node) => node.type === 'text' && !(node as Node & { value: string }).value.trim();
+/** The same spaces as in MDX. A non-breaking space is text. */
+const isBlank = (node: Node) => node.type === 'text' && /^[ \t\r\n\f]*$/.test((node as Node & { value: string }).value);
 
 /** MDX treats a paragraph that holds nothing but JSX as blocks; do the same. */
 function unravel(parent: Parent) {

@@ -390,8 +390,10 @@ async function mountLiveEditor(body: string): Promise<boolean> {
     onChange: (next) => {
       if (id !== mountId || next === activeBody) return;
       activeBody = next;
+      showNotice(null);
       markDirty();
     },
+    onRefused: () => showNotice('Components can only be removed in Source.'),
   });
   if (id !== mountId) {
     await editor.destroy();
@@ -664,7 +666,6 @@ async function leaveAndLoadPost(slug: string, openReq: number, options: { waitFo
 
 async function loadPost(slug: string, openReq: number, options: { waitForPreview?: boolean }) {
   cancelPendingPreviewSync();
-  postSessionId += 1;
   setSaveStatus('saving', 'Loading…');
   const res = await fetch(`/__editor/api/posts/${encodeURIComponent(slug)}`, { cache: 'no-store' });
   if (openReq !== openRequestId) return;
@@ -677,6 +678,7 @@ async function loadPost(slug: string, openReq: number, options: { waitForPreview
   const doc = (await res.json()) as PostDocument;
   if (openReq !== openRequestId) return;
 
+  postSessionId += 1;
   activeSlug = doc.slug;
   activeExt = doc.ext === '.mdx' ? '.mdx' : '.md';
   activeUrlSlug = doc.urlSlug;
@@ -709,6 +711,7 @@ async function loadPost(slug: string, openReq: number, options: { waitForPreview
 
 async function runSave(): Promise<boolean> {
   if (!activeSlug) return false;
+  takeUnreportedEdits();
   if (autosaveTimer !== null) {
     window.clearTimeout(autosaveTimer);
     autosaveTimer = null;
@@ -720,8 +723,7 @@ async function runSave(): Promise<boolean> {
   const typingSlug = document.activeElement === metaSlugInput;
   const desiredSlug = (!typingSlug && metaSlugInput.value.trim()) || activeSlug;
   const renamed = desiredSlug !== activeSlug;
-  const body = getCurrentBody();
-  activeBody = body;
+  const body = activeBody;
 
   isSaving = true;
   setSaveStatus('saving', 'Saving…');
@@ -1249,6 +1251,7 @@ splitDivider.addEventListener('dblclick', () => {
 window.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
     e.preventDefault();
+    if (locks > 0) return;
     if (document.activeElement === metaSlugInput) metaSlugInput.blur();
     void saveCurrentPost();
   } else if ((e.metaKey || e.ctrlKey) && e.key === '\\') {

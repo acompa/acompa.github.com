@@ -27,7 +27,7 @@ Start the dev server (`cd src && npm run dev`) and visit [http://localhost:4321/
 
 - Edit the post as it looks on the site. Markdown turns into styled text as you type it: backticks, `**bold**`, `[text](url)`, `## `, `- `, `> `, code fences, `[^1]`, `$...$` and `$$` + space. Type `/` for a menu of blocks. Pasted or dropped images go to `src/public/images/`.
 - Edits save to the file about a second after you stop typing. Only the blocks you changed are rewritten. An edit inside a component whose text is indented also removes that indentation.
-- `.mdx` posts show their components in place. Text inside a component is editable; the component itself, its attributes and the imports are not. Use **Source** to change those.
+- `.mdx` posts show their components in place. Text inside a component is editable; the component itself, its attributes and the imports are not. Use **Source** to change or remove those.
 - If the file changed on disk since you opened it, the editor asks which version to keep.
 - Toggle **Draft / Published** (`draft: true`) and **Unlisted** (`unlisted: true`) in frontmatter, switch between **Live** and **Source**, or open the built page next to the editor with **Split**.
 - The editor integration is only mounted during `astro dev` and is completely omitted from production builds.

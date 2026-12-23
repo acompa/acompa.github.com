@@ -91,7 +91,8 @@ export function updatePost(raw, slug, frontmatter, body) {
   }
   const start = text.indexOf('\n') + 1;
   const tail = head[0].slice(start + head[1].length);
-  const saved = `${text.slice(0, start)}${yaml}${tail}${withTrailingNewline(body)}`;
+  const gap = body && !tail.endsWith('\n') ? '\n\n' : '';
+  const saved = `${text.slice(0, start)}${yaml}${tail}${gap}${withTrailingNewline(body)}`;
 
   const after = readFields(matter(saved).data ?? {}, slug);
   if (Object.entries(FIELDS).some(([key, write]) => write(after[key]) !== write(frontmatter[key]))) {

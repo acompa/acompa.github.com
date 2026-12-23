@@ -65,6 +65,13 @@ test('frontmatter that cannot be changed is refused instead of written', () => {
   assert.throws(() => updatePost(raw, 'x', { ...frontmatter, title: 'New' }, body));
 });
 
+test('text added to a post that ends at its frontmatter starts below it', () => {
+  const raw = '---\ntitle: T\npubDate: 2026-01-02\n---';
+  const { frontmatter, body } = parsePost(raw, 'x');
+  assert.equal(updatePost(raw, 'x', frontmatter, body), raw);
+  assert.equal(updatePost(raw, 'x', frontmatter, 'First\n'), `${raw}\n\nFirst\n`);
+});
+
 test('a new post reads back as it was written', () => {
   const fields = { title: 'A "b"', description: '', pubDate: '2026-01-02', draft: true };
   const { frontmatter, body } = parsePost(createPost(fields, 'Hi'), 'x');

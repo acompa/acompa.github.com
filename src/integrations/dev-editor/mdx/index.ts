@@ -1,9 +1,10 @@
 import type { Editor } from '@milkdown/kit/core';
 import { paragraphSchema } from '@milkdown/kit/preset/commonmark';
-import { NodeSelection, Plugin, TextSelection } from '@milkdown/kit/prose/state';
+import { Plugin } from '@milkdown/kit/prose/state';
 import { $prose } from '@milkdown/kit/utils';
 import type { Islands } from './islands';
 import { parseMdx, splitPrelude } from './jsx-source.mjs';
+import { keepComponents, stayInTag, typeBelowComponent } from './keep-tags';
 import {
   mdxAtomSchema,
   mdxElementSchema,
@@ -49,26 +50,8 @@ const stayInLine = $prose(
     }),
 );
 
-/** Typing while a component is selected goes into a paragraph below it instead of replacing it. */
-const typeBelowComponent = $prose(
-  (ctx) =>
-    new Plugin({
-      props: {
-        handleTextInput(view, _from, _to, text) {
-          const { selection, tr, schema } = view.state;
-          if (!(selection instanceof NodeSelection) || !selection.node.type.name.startsWith('mdx_')) return false;
-          const content = schema.text(text);
-          tr.insert(selection.to, selection.node.isInline ? content : paragraphSchema.type(ctx).create(null, content));
-          tr.setSelection(TextSelection.near(tr.doc.resolve(selection.to + (selection.node.isInline ? 1 : 2)), -1));
-          view.dispatch(tr.scrollIntoView());
-          return true;
-        },
-      },
-    }),
-);
-
 /** Teach a Milkdown editor to keep, show and write back MDX. */
-export function useMdx(editor: Editor, islands: Islands) {
+export function useMdx(editor: Editor, islands: Islands, onRefused: () => void) {
   editor
     .use(mdxSyntax)
     .use(mdxNodes)
@@ -80,7 +63,9 @@ export function useMdx(editor: Editor, islands: Islands) {
     .use(mdxViews(islands))
     .use(leaveTextElement)
     .use(stayInLine)
-    .use(typeBelowComponent);
+    .use(typeBelowComponent)
+    .use(stayInTag)
+    .use(keepComponents(onRefused));
 }
 
 /**

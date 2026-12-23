@@ -3,7 +3,7 @@ import { languages } from '@codemirror/language-data';
 import { EditorView } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { Crepe } from '@milkdown/crepe';
-import { editorViewCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core';
+import { editorViewCtx, editorViewOptionsCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core';
 import { emphasisStarInputRule, insertHrInputRule, remarkPreserveEmptyLinePlugin } from '@milkdown/kit/preset/commonmark';
 import { remarkGFMPlugin } from '@milkdown/kit/preset/gfm';
 import { tableBlockConfig } from '@milkdown/kit/component/table-block';
@@ -12,9 +12,11 @@ import { Selection } from '@milkdown/kit/prose/state';
 import type { Nodes } from 'mdast';
 import { gfmTableToMarkdown } from 'mdast-util-gfm-table';
 import type { Handle, Join } from 'mdast-util-to-markdown';
+import { codeFence } from './code-fence';
 import { markdownInput } from './markdown-input';
 import { Islands, openMdx, useMdx } from './mdx';
 import { htmlView } from './html-view';
+import { plainTextPaste } from './paste';
 
 /** The colors of the site's Shiki themes, vitesse-light and vitesse-dark. See `editor.css`. */
 const codeTheme = [
@@ -73,6 +75,8 @@ export interface LiveEditorOptions {
   mdxSlug: string | null;
   uploadImage: (file: File) => Promise<string>;
   onChange: (body: string) => void;
+  /** Called when an edit was refused because it would remove a component. */
+  onRefused: () => void;
 }
 
 /** A post body that is edited as it is rendered, and read back as Markdown or MDX. */
@@ -90,7 +94,7 @@ export class LiveEditor {
   }
 
   /** Rejects when `body` is not valid MDX. The error has the line in `body`. */
-  static async create({ root, body, mdxSlug, uploadImage, onChange }: LiveEditorOptions) {
+  static async create({ root, body, mdxSlug, uploadImage, onChange, onRefused }: LiveEditorOptions) {
     const { prelude, content } = mdxSlug === null ? { prelude: '', content: body } : openMdx(body);
     const islands = mdxSlug === null ? null : await Islands.load(mdxSlug);
 
@@ -128,10 +132,12 @@ export class LiveEditor {
         }));
         // Lining up the columns would change every row for an edit in one cell.
         ctx.set(remarkGFMPlugin.options.key, { tablePipeAlign: false });
+        ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, handlePaste: plainTextPaste(ctx, islands !== null) }));
         ctx.update(tableBlockConfig.key, (prev) => ({ ...prev, selectCellOnClick: false }));
       })
+      .use(codeFence)
       .use(markdownInput);
-    if (islands) useMdx(crepe.editor, islands);
+    if (islands) useMdx(crepe.editor, islands, onRefused);
     else crepe.editor.use(htmlView);
 
     const editor = new LiveEditor(crepe, prelude, body);
@@ -155,7 +161,10 @@ export class LiveEditor {
   get body(): string {
     const doc = this.#crepe.editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
     if (this.#opened?.eq(doc)) return this.#original;
-    return this.#prelude + this.#crepe.getMarkdown();
+    const markdown = this.#crepe.getMarkdown();
+    // Without a blank line, MDX reads the first paragraph as part of the import above it.
+    const joins = markdown && this.#prelude && !/\n[ \t]*\n\s*$/.test(this.#prelude);
+    return (joins ? `${this.#prelude.trimEnd()}\n\n` : this.#prelude) + markdown;
   }
 
   /** Put the cursor at the start of the text. */

@@ -309,12 +309,12 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
         }
       };
 
-      // One write at a time, so that nothing changes a file between the check of its version and the write.
-      let lastWrite = Promise.resolve();
+      // One request at a time, so that nothing changes a file between the check of its version and the write.
+      let last = Promise.resolve();
       server.middlewares.use((req, res, next) => {
-        if (req.method === 'GET' || !req.url?.startsWith('/__editor/api/')) return handle(req, res, next);
-        lastWrite = lastWrite.then(() => handle(req, res, next)).catch(next);
-        return lastWrite;
+        if (!req.url?.startsWith('/__editor/api/')) return next();
+        last = last.then(() => handle(req, res, next)).catch(next);
+        return last;
       });
     },
   };
