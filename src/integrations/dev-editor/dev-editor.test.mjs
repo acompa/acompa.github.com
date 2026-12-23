@@ -44,6 +44,23 @@ test('Windows line ends, a byte order mark and quoted keys are kept', () => {
   assert.equal(saved, `\ufeff${wanted.replace(/\n/g, '\r\n')}`);
 });
 
+test('every field of every post can be changed, and the rest keeps its text', () => {
+  const changes = { title: 'New: "title"', description: 'One', updatedDate: '2026-03-04', draft: true, unlisted: true };
+  for (const file of fs.readdirSync(blogDir)) {
+    const raw = fs.readFileSync(new URL(file, blogDir), 'utf8');
+    const { frontmatter, body } = parsePost(raw, file);
+    const saved = parsePost(updatePost(raw, file, { ...frontmatter, ...changes }, body), file);
+    assert.deepEqual(saved.frontmatter, { ...frontmatter, ...changes }, file);
+    assert.equal(saved.body.trimEnd(), body.trimEnd(), file);
+  }
+});
+
+test('frontmatter that cannot be changed is refused instead of written', () => {
+  const raw = '---\n{ title: T, pubDate: 2026-01-02 }\n---\n\nBody\n';
+  const { frontmatter, body } = parsePost(raw, 'x');
+  assert.throws(() => updatePost(raw, 'x', { ...frontmatter, title: 'New' }, body));
+});
+
 test('a new post reads back as it was written', () => {
   const fields = { title: 'A "b"', description: '', pubDate: '2026-01-02', draft: true };
   const { frontmatter, body } = parsePost(createPost(fields, 'Hi'), 'x');

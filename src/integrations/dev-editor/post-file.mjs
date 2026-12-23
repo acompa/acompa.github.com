@@ -80,15 +80,22 @@ export function updatePost(raw, slug, frontmatter, body) {
 
   const before = readFields(matter(text).data ?? {}, slug);
   let yaml = head[1];
+  const indent = /^ *(?=["'\w])/m.exec(yaml)?.[0] ?? '';
   for (const [key, write] of Object.entries(FIELDS)) {
     if (write(before[key]) === write(frontmatter[key])) continue;
     const value = write(frontmatter[key]);
-    const line = value === null ? '' : `${key}: ${value}\n`;
+    const line = value === null ? '' : `${indent}${key}: ${value}\n`;
     // A value can go on over indented lines.
-    const entry = new RegExp(`^(["']?)${key}\\1[ \\t]*:.*(?:\\n(?:[ \\t]+.*|(?=\\n)))*(?:\\n|$)`, 'm');
+    const entry = new RegExp(`^${indent}(["']?)${key}\\1[ \\t]*:.*(?:\\n(?:${indent}[ \\t]+.*|(?=\\n)))*(?:\\n|$)`, 'm');
     yaml = entry.test(yaml) ? yaml.replace(entry, () => line) : `${yaml}${line}`;
   }
   const start = text.indexOf('\n') + 1;
   const tail = head[0].slice(start + head[1].length);
-  return restore(`${text.slice(0, start)}${yaml}${tail}${withTrailingNewline(body)}`);
+  const saved = `${text.slice(0, start)}${yaml}${tail}${withTrailingNewline(body)}`;
+
+  const after = readFields(matter(saved).data ?? {}, slug);
+  if (Object.entries(FIELDS).some(([key, write]) => write(after[key]) !== write(frontmatter[key]))) {
+    throw new Error('The frontmatter of this post has a form that the editor cannot change');
+  }
+  return restore(saved);
 }
