@@ -2,3 +2,4 @@ node_modules
 .dist
 .astro
 dist
+.astro-dev.log

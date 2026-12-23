@@ -1,0 +1,45 @@
+---
+// Works on rendered HTML because MDX component overrides skip headings written as raw tags.
+const html = await Astro.slots.render('default');
+const linked = html.replace(
+  /<h([23])\b([^>]*\bid="([^"]+)"[^>]*)>([\s\S]*?)<\/h\1>/g,
+  (heading, level, attributes, id, content) =>
+    id === 'footnote-label'
+      ? heading
+      : `<h${level}${attributes}>${content}<a class="section-link" href="#${id}" aria-label="Link to this section"></a></h${level}>`,
+);
+---
+<Fragment set:html={linked} />
+
+<style is:global>
+  /* Out of flow, so the link never moves or wraps the heading. */
+  .prose .section-link {
+    position: absolute;
+    padding: 0 0.3em;
+    color: var(--text-muted);
+    font-weight: 400;
+    opacity: 0;
+    transition: opacity 0.15s ease, color 0.15s ease;
+  }
+
+  /* Generated content stays out of copied text. */
+  .prose .section-link::before {
+    content: '#';
+  }
+
+  .prose :is(h2, h3):hover .section-link,
+  .prose .section-link:focus-visible {
+    opacity: 1;
+  }
+
+  .prose .section-link:hover {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  @media (hover: none) {
+    .prose .section-link {
+      opacity: 0.5;
+    }
+  }
+</style>
