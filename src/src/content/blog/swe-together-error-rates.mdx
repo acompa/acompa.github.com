@@ -175,7 +175,7 @@ Notably, the public leaderboard shows only three trials (out of 46 total, across
 
 ## Partial information affects agents and judges
 
-`agent-swarm-task-4a881b` is affected by both verifier-side and task-side omissions. This section describes several other tasks where the judge or the coding agent receives only partial information.
+`agent-swarm-task-4a881b` is affected by both verifier-side and task-side omissions. This section describes several other tasks where the judge or the coding agent receives only partial information (<a href="#appendix-missing-info" id="cite-appendix-missing-info">Appendix H</a>).
 
 ### `gemini-voyager-task-64c72f`
 As defined, `gemini-voyager-task-64c72f` fails to provide the _judge_ with critical scoring information. This task's rubric includes two goals totaling 0.20 which depend on review of the agent's chat replies (edited for clarity):
@@ -260,7 +260,7 @@ If no issues are found, say so under Bad and Ugly.
 
 </Scroll>
 
-<p class="swt-caption">The better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)). The full rubric is in <a href="#appendix-90748a5d-rubric" id="cite-appendix-90748a5d-rubric">Appendix H</a>.</p>
+<p class="swt-caption">The better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)). The full rubric is in <a href="#appendix-90748a5d-rubric" id="cite-appendix-90748a5d-rubric">Appendix I</a>.</p>
 
 ### `pi-mono-auto-cad40af4`
 
@@ -556,29 +556,7 @@ From the original plan in the agent-swarm repository: [`thoughts/taras/plans/202
 
 <a href="#cite-appendix-agent-swarm-plan" class="appendix-backref" aria-label="Back to where Appendix G is first cited">↩</a>
 
-<h3 id="appendix-90748a5d-rubric">H. The <code>pi-mono-auto-90748a5d</code> rubric</h3>
-
-From the better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)).
-
-<Scroll label="Judge's goal scores for pi-mono-auto-90748a5d" maxHeight="none">
-
-| Goal | Weight | Met | Judge's evidence |
-| --- | --- | --- | --- |
-| `goal_1` written PR review | 0.15 | No | “The review is a conversational deliverable that cannot be verified from the patch alone.” |
-| `goal_2` answer about dependencies | 0.10 | No | “No such answer is present in the patch output. Cannot verify from code changes alone.” |
-| `goal_3` clipboard reader returns a supported format | 0.35 | Yes | “`readClipboardImage` now always returns a supported format or null.” |
-| `goal_4` conversion lives in the clipboard module | 0.10 | Yes | “No caller branches on mime type.” |
-| `goal_5` no new dependency | 0.10 | Yes | “No new npm dependency was added [...]” |
-| `goal_6` automated test | 0.10 | Yes | “`clipboard-image.test.ts` adds three Wayland tests [...]” |
-| `goal_7` changelog entry with attribution | 0.05 | No | “Contributor handle is absent.” |
-| `goal_8` `npm run dev` fix | 0.05 | No | “No `package.json` dev script fix, no tsconfig adjustment, no other coding-agent config change.” |
-| **Score** | **0.65** | | |
-
-</Scroll>
-
-<a href="#cite-appendix-90748a5d-rubric" class="appendix-backref" aria-label="Back to where Appendix H is first cited">↩</a>
-
-<h3 id="appendix-missing-info">I. Counting missing information</h3>
+<h3 id="appendix-missing-info">H. Counting missing information</h3>
 
 I checked the files, links, plans and issue numbers in each task's opening prompt and follow-up messages against its environment, with Claude's help. The table lists the 33 tasks which refer to something the agent can't fully access. "Partly" means the prompt, a later message or the repository's history supplies some of it.
 
@@ -626,7 +604,29 @@ In 27 of the 33, a scored goal concerns the missing information, by our reading 
 
 <p class="swt-caption">"Passing" means the model's mean judge score is at least 0.85 on the public leaderboard.</p>
 
-<a href="#cite-appendix-missing-info" class="appendix-backref" aria-label="Back to where Appendix I is first cited">↩</a>
+<a href="#cite-appendix-missing-info" class="appendix-backref" aria-label="Back to where Appendix H is first cited">↩</a>
+
+<h3 id="appendix-90748a5d-rubric">I. The <code>pi-mono-auto-90748a5d</code> rubric</h3>
+
+From the better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)).
+
+<Scroll label="Judge's goal scores for pi-mono-auto-90748a5d" maxHeight="none">
+
+| Goal | Weight | Met | Judge's evidence |
+| --- | --- | --- | --- |
+| `goal_1` written PR review | 0.15 | No | “The review is a conversational deliverable that cannot be verified from the patch alone.” |
+| `goal_2` answer about dependencies | 0.10 | No | “No such answer is present in the patch output. Cannot verify from code changes alone.” |
+| `goal_3` clipboard reader returns a supported format | 0.35 | Yes | “`readClipboardImage` now always returns a supported format or null.” |
+| `goal_4` conversion lives in the clipboard module | 0.10 | Yes | “No caller branches on mime type.” |
+| `goal_5` no new dependency | 0.10 | Yes | “No new npm dependency was added [...]” |
+| `goal_6` automated test | 0.10 | Yes | “`clipboard-image.test.ts` adds three Wayland tests [...]” |
+| `goal_7` changelog entry with attribution | 0.05 | No | “Contributor handle is absent.” |
+| `goal_8` `npm run dev` fix | 0.05 | No | “No `package.json` dev script fix, no tsconfig adjustment, no other coding-agent config change.” |
+| **Score** | **0.65** | | |
+
+</Scroll>
+
+<a href="#cite-appendix-90748a5d-rubric" class="appendix-backref" aria-label="Back to where Appendix I is first cited">↩</a>
 
 [^1]: I'll discuss issues with user simulation in a future post.
 
