@@ -6,7 +6,7 @@ const HEAD_RE = /^---[ \t]*\n((?:.*\n)*?)---[ \t]*(?:\n|$)(?:[ \t]*\n)*/;
 /** The text without a byte order mark and with `\n` line ends, and how to put both back. */
 function normalize(raw) {
   const mark = raw.startsWith('\ufeff') ? '\ufeff' : '';
-  const crlf = raw.includes('\r\n');
+  const crlf = raw.split('\r\n').length > raw.split('\n').length / 2;
   return {
     text: raw.slice(mark.length).replace(/\r\n/g, '\n'),
     restore: (text) => mark + (crlf ? text.replace(/\n/g, '\r\n') : text),
@@ -24,6 +24,9 @@ export function formatDateYmd(value) {
   const parsed = new Date(str);
   return Number.isNaN(parsed.valueOf()) ? '' : parsed.toISOString().slice(0, 10);
 }
+
+/** The options turn off its cache, which returns no error for text that failed before. */
+const readYaml = (text) => matter(text, {}).data ?? {};
 
 const quoted = (value) => JSON.stringify(String(value ?? ''));
 
@@ -50,11 +53,14 @@ function readFields(data, slug) {
   };
 }
 
+/** What a post list shows for a post whose frontmatter is not valid. */
+export const unreadableFields = (slug) => readFields({}, slug);
+
 export function parsePost(raw, slug) {
   const { text } = normalize(raw);
   const head = HEAD_RE.exec(text)?.[0] ?? '';
   return {
-    frontmatter: readFields(matter(text).data ?? {}, slug),
+    frontmatter: readFields(readYaml(text), slug),
     body: text.slice(head.length),
     version: createHash('sha1').update(raw).digest('hex'),
   };
@@ -78,7 +84,7 @@ export function updatePost(raw, slug, frontmatter, body) {
   const head = HEAD_RE.exec(text);
   if (!head) return restore(createPost(frontmatter, body));
 
-  const before = readFields(matter(text).data ?? {}, slug);
+  const before = readFields(readYaml(text), slug);
   let yaml = head[1];
   const indent = /^ *(?=["'\w])/m.exec(yaml)?.[0] ?? '';
   for (const [key, write] of Object.entries(FIELDS)) {
@@ -94,7 +100,7 @@ export function updatePost(raw, slug, frontmatter, body) {
   const gap = body && !tail.endsWith('\n') ? '\n\n' : '';
   const saved = `${text.slice(0, start)}${yaml}${tail}${gap}${withTrailingNewline(body)}`;
 
-  const after = readFields(matter(saved).data ?? {}, slug);
+  const after = readFields(readYaml(saved), slug);
   if (Object.entries(FIELDS).some(([key, write]) => write(after[key]) !== write(frontmatter[key]))) {
     throw new Error('The frontmatter of this post has a form that the editor cannot change');
   }

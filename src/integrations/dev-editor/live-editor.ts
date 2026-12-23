@@ -9,11 +9,14 @@ import { remarkGFMPlugin } from '@milkdown/kit/preset/gfm';
 import { tableBlockConfig } from '@milkdown/kit/component/table-block';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { Selection } from '@milkdown/kit/prose/state';
-import type { Nodes } from 'mdast';
+import { $remark } from '@milkdown/kit/utils';
+import type { Nodes, Root } from 'mdast';
 import { gfmTableToMarkdown } from 'mdast-util-gfm-table';
 import type { Handle, Join } from 'mdast-util-to-markdown';
 import { codeFence } from './code-fence';
+import { footnotes } from './footnotes';
 import { useHtmlElements } from './html-elements';
+import { imageBlock } from './image-block';
 import { listItem } from './list-item';
 import { markdownInput } from './markdown-input';
 import { Islands, openMdx, useMdx } from './mdx';
@@ -56,6 +59,10 @@ const joinEmptyParagraphs: Join = (left, right) =>
 /** Leaves `[...]` and `[t]he` as they are typed. Only a bracket that could start a link, note or task is escaped. */
 const bracketsAsTyped = (write: Handle): Handle => (...args) =>
   write(...args).replace(/\\\[(?![\^ xX]\]|\^)([^[\]\\]*)\](?![[(:\\])/g, '[$1]');
+
+/** Leaves a URL as it is typed, since the site makes a link of it. A backslash in it would be part of the link. */
+const urlsAsTyped = (write: Handle): Handle => (...args) =>
+  write(...args).replace(/\bhttps?\\?:\/\/\S*[\w/]/g, (url) => url.replace(/\\([:_&])/g, '$1'));
 
 /** Writes `| --- |` below the header, as people do, where the default is `| - |`. */
 const tableAsIs = gfmTableToMarkdown({ tablePipeAlign: false }).handlers!.table!;
@@ -129,7 +136,7 @@ export class LiveEditor {
           ...prev,
           bullet: '-' as const,
           rule: '-' as const,
-          handlers: { ...prev.handlers, text: bracketsAsTyped(prev.handlers!.text!), table: writeTable },
+          handlers: { ...prev.handlers, text: urlsAsTyped(bracketsAsTyped(prev.handlers!.text!)), table: writeTable },
           join: [...(prev.join ?? []), joinEmptyParagraphs],
         }));
         // Lining up the columns would change every row for an edit in one cell.
@@ -139,9 +146,13 @@ export class LiveEditor {
       })
       .use(codeFence)
       .use(listItem)
+      .use(imageBlock)
+      .use(footnotes)
       .use(markdownInput);
     if (islands) useMdx(crepe.editor, islands, onRefused);
     else useHtmlElements(crepe.editor.use(htmlView), onRefused);
+    let blocks: number | null = null;
+    crepe.editor.use($remark('remarkCountBlocks', () => () => (tree: Root) => void (blocks ??= tree.children.length)));
 
     const editor = new LiveEditor(crepe, prelude, body);
     let last = body;
@@ -155,6 +166,11 @@ export class LiveEditor {
     });
     await crepe.create();
     editor.#opened = crepe.editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
+    // The parser leaves out a block that does not fit the schema, and the next save would delete it.
+    if (editor.#opened.childCount < (blocks ?? 0)) {
+      await editor.destroy();
+      throw new Error('The live editor cannot show all of it.');
+    }
     // By default the first block is selected as a whole when it is a component, and typing replaces it.
     editor.#toStart();
     root.addEventListener('mousedown', openFormula);

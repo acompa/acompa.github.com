@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -10,10 +11,14 @@ import { nodeSource, parseMdx, splitPrelude } from './mdx/jsx-source.mjs';
 import { createPost, parsePost, updatePost } from './post-file.mjs';
 
 const blogDir = new URL('../../src/content/blog/', import.meta.url);
+/** The posts in Git. A draft that is not added yet can be unfinished. */
+const posts = execFileSync('git', ['ls-files', '-z', '*.md', '*.mdx'], { cwd: blogDir, encoding: 'utf8' })
+  .split('\0')
+  .filter((file) => file && fs.existsSync(new URL(encodeURIComponent(file), blogDir)));
 
 test('saving a post without a change keeps every byte', () => {
-  for (const file of fs.readdirSync(blogDir)) {
-    const raw = fs.readFileSync(new URL(file, blogDir), 'utf8');
+  for (const file of posts) {
+    const raw = fs.readFileSync(new URL(encodeURIComponent(file), blogDir), 'utf8');
     const { frontmatter, body } = parsePost(raw, file);
     const saved = updatePost(raw, file, frontmatter, body);
     assert.equal(saved, raw.endsWith('\n') ? raw : `${raw}\n`, file);
@@ -50,8 +55,8 @@ test('Windows line ends, a byte order mark and quoted keys are kept', () => {
 
 test('every field of every post can be changed, and the rest keeps its text', () => {
   const changes = { title: 'New: "title"', description: 'One', updatedDate: '2026-03-04', draft: true, unlisted: true };
-  for (const file of fs.readdirSync(blogDir)) {
-    const raw = fs.readFileSync(new URL(file, blogDir), 'utf8');
+  for (const file of posts) {
+    const raw = fs.readFileSync(new URL(encodeURIComponent(file), blogDir), 'utf8');
     const { frontmatter, body } = parsePost(raw, file);
     const saved = parsePost(updatePost(raw, file, { ...frontmatter, ...changes }, body), file);
     assert.deepEqual(saved.frontmatter, { ...frontmatter, ...changes }, file);
@@ -64,6 +69,18 @@ test('a change in indented frontmatter keeps the indentation', () => {
   const { frontmatter, body } = parsePost(raw, 'x');
   const saved = updatePost(raw, 'x', { ...frontmatter, title: 'New', draft: true }, body);
   assert.equal(saved, '---\n  title: "New"\n  pubDate: 2026-01-02\n  draft: true\n---\n\nBody\n');
+});
+
+test('one Windows line end in a file does not change the others', () => {
+  const raw = '---\ntitle: T\r\npubDate: 2026-01-02\n---\n\nBody\n';
+  const { frontmatter } = parsePost(raw, 'x');
+  assert.equal(updatePost(raw, 'x', frontmatter, 'Text\n'), '---\ntitle: T\npubDate: 2026-01-02\n---\n\nText\n');
+});
+
+test('frontmatter with an error is an error each time it is read', () => {
+  const raw = '---\ntitle: a: b\n---\n\nBody\n';
+  assert.throws(() => parsePost(raw, 'x'));
+  assert.throws(() => parsePost(raw, 'x'));
 });
 
 test('frontmatter that cannot be changed is refused instead of written', () => {

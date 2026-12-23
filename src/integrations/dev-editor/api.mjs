@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import { isIP } from 'node:net';
 import path from 'node:path';
-import { createPost, formatDateYmd, parsePost, updatePost } from './post-file.mjs';
+import { createPost, formatDateYmd, parsePost, updatePost, unreadableFields } from './post-file.mjs';
 
 const SLUG_RE = /^[a-z0-9][a-z0-9._-]*$/i;
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|avif|svg)$/i;
@@ -136,13 +136,14 @@ export function createEditorApiPlugin({ blogDir, imagesDir }) {
                 const slug = file.slice(0, -ext.length);
                 const fullPath = safeResolveIn(blogDir, file);
                 const raw = await fs.readFile(fullPath, 'utf8');
-                const parsed = describePost(slug, ext, raw);
-                return {
-                  slug: parsed.slug,
-                  ext: parsed.ext,
-                  urlSlug: parsed.urlSlug,
-                  ...parsed.frontmatter,
-                };
+                let frontmatter;
+                try {
+                  ({ frontmatter } = parsePost(raw, slug));
+                } catch {
+                  // Opening this post shows the error. The others are still listed.
+                  frontmatter = unreadableFields(slug);
+                }
+                return { slug, ext, urlSlug: toAstroUrlSlug(slug), ...frontmatter };
               }),
             );
 
