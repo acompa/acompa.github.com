@@ -9,7 +9,7 @@ import { remarkGFMPlugin } from '@milkdown/kit/preset/gfm';
 import { tableBlockConfig } from '@milkdown/kit/component/table-block';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { Selection } from '@milkdown/kit/prose/state';
-import type { Nodes, Text } from 'mdast';
+import type { Nodes } from 'mdast';
 import { gfmTableToMarkdown } from 'mdast-util-gfm-table';
 import type { Handle, Join } from 'mdast-util-to-markdown';
 import { markdownInput } from './markdown-input';
@@ -50,8 +50,8 @@ const joinEmptyParagraphs: Join = (left, right) =>
   isEmptyParagraph(left) || isEmptyParagraph(right) ? 0 : undefined;
 
 /** Leaves `[...]` and `[t]he` as they are typed. Only a bracket that could start a link, note or task is escaped. */
-const writeText: Handle = (node: Text, _parent, state, info) =>
-  state.safe(node.value, info).replace(/\\\[(?![\^ xX]\]|\^)([^[\]\\]*)\](?![[(:\\])/g, '[$1]');
+const bracketsAsTyped = (write: Handle): Handle => (...args) =>
+  write(...args).replace(/\\\[(?![\^ xX]\]|\^)([^[\]\\]*)\](?![[(:\\])/g, '[$1]');
 
 /** Writes `| --- |` below the header, as people do, where the default is `| - |`. */
 const tableAsIs = gfmTableToMarkdown({ tablePipeAlign: false }).handlers!.table!;
@@ -123,7 +123,7 @@ export class LiveEditor {
           ...prev,
           bullet: '-' as const,
           rule: '-' as const,
-          handlers: { ...prev.handlers, text: writeText, table: writeTable },
+          handlers: { ...prev.handlers, text: bracketsAsTyped(prev.handlers!.text!), table: writeTable },
           join: [...(prev.join ?? []), joinEmptyParagraphs],
         }));
         // Lining up the columns would change every row for an edit in one cell.

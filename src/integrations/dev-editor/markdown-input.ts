@@ -4,6 +4,7 @@ import {
   hrSchema,
   inlineCodeSchema,
   linkSchema,
+  paragraphSchema,
   strongSchema,
 } from '@milkdown/kit/preset/commonmark';
 import { footnoteDefinitionSchema, footnoteReferenceSchema } from '@milkdown/kit/preset/gfm';
@@ -44,17 +45,18 @@ const footnoteReferenceRule = $inputRule(
 /** `[^label]: ` at the start of a paragraph, where `[^label]` has already become a reference. */
 const footnoteDefinitionRule = $inputRule(
   (ctx) =>
-    new InputRule(/^\ufffc:\s$/, (state, _match, start, end) => {
+    new InputRule(/^\ufffc:\s$/, (state, _match, start) => {
       const $start = state.doc.resolve(start);
       const reference = $start.parent.firstChild;
+      if ($start.parent.type !== paragraphSchema.type(ctx)) return null;
       if (reference?.type !== footnoteReferenceSchema.type(ctx)) return null;
       const definition = footnoteDefinitionSchema.type(ctx);
       if (!$start.node(-1).canReplaceWith($start.index(-1), $start.indexAfter(-1), definition)) return null;
-      const paragraph = $start.parent.type.create();
+      const paragraph = $start.parent.type.create(null, $start.parent.slice(state.selection.$to.parentOffset).content);
       const from = $start.before();
       const tr = state.tr.replaceWith(
         from,
-        state.doc.resolve(end).after(),
+        $start.after(),
         definition.create({ label: reference.attrs.label }, paragraph),
       );
       return tr.setSelection(TextSelection.create(tr.doc, from + 2));
@@ -72,6 +74,7 @@ const ruleRule = $inputRule(
     new InputRule(/^(?:---|___\s|\*\*\*\s)$/, (state, _match, start) => {
       const $start = state.doc.resolve(start);
       const rule = hrSchema.type(ctx);
+      if ($start.parent.type !== paragraphSchema.type(ctx)) return null;
       const after = $start.parent.type.create(null, $start.parent.slice(state.selection.$to.parentOffset).content);
       if (!$start.node(-1).canReplaceWith($start.index(-1), $start.indexAfter(-1), rule)) return null;
       const from = $start.before();
