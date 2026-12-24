@@ -1,0 +1,21 @@
+#!/bin/sh
+# Runs the tests before a commit. Skip them once with `git commit --no-verify`.
+set -e
+
+# Git sets these for a hook, and they would redirect git commands that the tests run.
+staged=$(git -c core.quotePath=false diff --cached --name-only --no-renames)
+unset $(git rev-parse --local-env-vars)
+
+cd "$(dirname "$0")/../src"
+
+if [ ! -d node_modules ]; then
+  echo 'pre-commit: run `npm install` in src first, or skip the tests with --no-verify.' >&2
+  exit 1
+fi
+
+npm test --silent
+
+# The browser tests take longer, so a commit with only posts, images or docs goes without them.
+if printf '%s\n' "$staged" | grep '^src/' | grep -qvE '^src/(src/content/blog/|public/images/)'; then
+  npm run test:browser --silent
+fi
