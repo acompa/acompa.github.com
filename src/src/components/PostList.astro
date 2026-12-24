@@ -1,0 +1,26 @@
+---
+import type { BlogEntry } from '../lib/posts';
+
+export interface Props {
+  posts: BlogEntry[];
+}
+
+const { posts } = Astro.props as Props;
+---
+<section class="post-list">
+  {posts.map((post) => (
+    <article class="post-item">
+      <div class="post-meta-row">
+        <time datetime={post.data.pubDate.toISOString()}>{post.data.pubDate.toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          timeZone: 'UTC',
+        })}</time>
+        {post.data.draft && <span class="draft-badge">Draft</span>}
+      </div>
+      <h2><a href={`/posts/${post.slug}/`}>{post.data.title}</a></h2>
+      <p>{post.data.description}</p>
+    </article>
+  ))}
+</section>

@@ -1,25 +1,10 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PostList from '../components/PostList.astro';
 import { getListedBlogPosts } from '../lib/posts';
 
-const posts = await getListedBlogPosts();
+const posts = await getListedBlogPosts('posts');
 ---
 <BaseLayout title="Latest posts" description="Latest posts from Alejandro Companioni">
-  <section class="post-list">
-    {posts.map((post) => (
-      <article class="post-item">
-        <div class="post-meta-row">
-          <time datetime={post.data.pubDate.toISOString()}>{post.data.pubDate.toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            timeZone: 'UTC',
-          })}</time>
-          {post.data.draft && <span class="draft-badge">Draft</span>}
-        </div>
-        <h2><a href={`/posts/${post.slug}/`}>{post.data.title}</a></h2>
-        <p>{post.data.description}</p>
-      </article>
-    ))}
-  </section>
+  <PostList posts={posts} />
 </BaseLayout>

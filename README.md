@@ -57,6 +57,7 @@ description: "A short summary for RSS and meta tags."
 pubDate: 2026-02-22
 draft: true # optional; drafts render in `npm run dev` and are excluded from `npm run build` and RSS
 unlisted: true # optional; built in production at /posts/{slug}/ with noindex, excluded from home, /posts, and RSS
+section: asides # optional; lists the post on /asides instead of home, /posts, and RSS
 ---
 
 Post content here.
@@ -107,7 +108,7 @@ src/
   src/
     content/blog/   # Markdown and MDX blog posts
     layouts/        # BaseLayout.astro
-    pages/          # index, /posts, /posts/[slug], rss.xml
+    pages/          # index, /posts, /posts/[slug], /asides, rss.xml
   public/
     images/         # Local post images
     styles/         # global.css

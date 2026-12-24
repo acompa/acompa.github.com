@@ -1,0 +1,10 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostList from '../components/PostList.astro';
+import { getListedBlogPosts } from '../lib/posts';
+
+const posts = await getListedBlogPosts('asides');
+---
+<BaseLayout title="Asides" description="Non-technical writing from Alejandro Companioni.">
+  {posts.length > 0 ? <PostList posts={posts} /> : <p>Nothing here yet.</p>}
+</BaseLayout>

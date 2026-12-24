@@ -1,6 +1,7 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 
 export type BlogEntry = CollectionEntry<'blog'>;
+export type Section = BlogEntry['data']['section'];
 
 function sortNewestFirst(posts: BlogEntry[]): BlogEntry[] {
   return posts.sort(
@@ -21,20 +22,24 @@ export async function getVisibleBlogPosts(): Promise<BlogEntry[]> {
 }
 
 /**
- * Returns blog posts shown in public listings (home page and `/posts` index):
- * excludes unlisted posts, and excludes drafts during `astro build`.
+ * Returns the posts a section lists (`posts` on the home page and `/posts`,
+ * `asides` on `/asides`): excludes unlisted posts, and excludes drafts during
+ * `astro build`.
  */
-export async function getListedBlogPosts(): Promise<BlogEntry[]> {
+export async function getListedBlogPosts(section: Section): Promise<BlogEntry[]> {
   const posts = await getCollection('blog', ({ data }) =>
-    (import.meta.env.DEV ? true : !data.draft) && !data.unlisted,
+    data.section === section && (import.meta.env.DEV ? true : !data.draft) && !data.unlisted,
   );
   return sortNewestFirst(posts);
 }
 
 /**
- * Always excludes drafts and unlisted posts (used for feeds like RSS).
+ * Returns the `posts` section for feeds like RSS: always excludes drafts and
+ * unlisted posts.
  */
 export async function getPublishedBlogPosts(): Promise<BlogEntry[]> {
-  const posts = await getCollection('blog', ({ data }) => !data.draft && !data.unlisted);
+  const posts = await getCollection('blog', ({ data }) =>
+    data.section === 'posts' && !data.draft && !data.unlisted,
+  );
   return sortNewestFirst(posts);
 }

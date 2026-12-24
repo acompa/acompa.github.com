@@ -10,6 +10,7 @@ const blog = defineCollection({
     heroImage: z.string().optional(),
     draft: z.boolean().default(false),
     unlisted: z.boolean().default(false),
+    section: z.enum(['posts', 'asides']).default('posts'),
   }),
 });
 
