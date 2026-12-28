@@ -1,8 +1,8 @@
 ---
-title: "Auditing a multi-turn benchmark: Meta's SWE-Together"
-description: "Meta's multi-turn benchmark from June 2026 suffers from issues across its verifiers, environment and task definitions."
-pubDate: 2026-12-22
-draft: true
+title: "Auditing a simulated multi-turn benchmark: Meta's SWE-Together"
+description: "Meta's multi-turn benchmark with simulated usage from June 2026 suffers from issues across its verifiers, environment and task definitions."
+pubDate: 2026-12-28
+draft: false
 unlisted: true
 ---
 import ScoreFloors from '../../components/swe-together/ScoreFloors.astro';
@@ -494,7 +494,7 @@ From the original plan in the agent-swarm repository: [`thoughts/taras/plans/202
 
 <a href="#cite-appendix-agent-swarm-plan" class="appendix-backref" aria-label="Back to where Appendix G is first cited">↩</a>
 
-<h3 id="appendix-missing-info">H. Counting missing information</h3>
+<h3 id="appendix-missing-info">H. Tasks with missing information</h3>
 
 I checked the files, links, plans and issue numbers in each task's opening prompt and follow-up messages against its environment, with Claude's help. The table lists 33 tasks I found which refer to something the agent can't fully access, but it isn't a complete list. "Partly" means the prompt, a later message or the repository's history supplies some of it.
 

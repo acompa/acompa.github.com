@@ -230,7 +230,17 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
     pt.textContent = '.85';
 
     const xt = svgEl('text', { class: 'swt-axis-title', x: fx0 + innerW / 2, y: height - 8, 'text-anchor': 'middle' }, svg);
-    xt.textContent = 'Reference: score on the task’s own tests';
+    xt.textContent = innerW < 320 ? 'Reference: test score' : 'Reference: score on the task’s own tests';
+    if (typeof xt.getComputedTextLength === 'function') {
+      if (xt.getComputedTextLength() > innerW - 4) {
+        xt.textContent = 'Reference: test score';
+      }
+      const halfXt = xt.getComputedTextLength() / 2;
+      const minX = halfXt + 2;
+      const maxX = width - halfXt - 2;
+      const clampedX = minX <= maxX ? Math.min(maxX, Math.max(minX, fx0 + innerW / 2)) : width / 2;
+      xt.setAttribute('x', String(clampedX));
+    }
     const yt = svgEl('text', { class: 'swt-axis-title', 'text-anchor': 'middle', transform: `translate(11 ${fy0 + innerH / 2}) rotate(-90)` }, svg);
     yt.textContent = 'Reference: mean judge score';
 
