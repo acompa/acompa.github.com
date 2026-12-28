@@ -476,7 +476,9 @@ From the original plan in the agent-swarm repository: [`thoughts/taras/plans/202
 
 </PromptExcerpt>
 
-#### Goal text, verbatim from `canonical_goals.json`
+The four goals below come verbatim from the task's [`canonical_goals.json`](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/tasks/agent-swarm-task-4a881b/canonical_goals.json).
+
+<PromptExcerpt label="Rubric · agent-swarm-task-4a881b" maxHeight="24rem">
 
 **`goal_3` (0.18, core).** The schedule-creation surface (MCP create-schedule tool — present in the repo at the base commit) accepts inputs that specify the first-and-only run of a one-shot schedule. Two timing flavors must both be supported: a relative delay from creation time, and an absolute target timestamp. The tool must reject mutually-incompatible mixtures: a recurring request with one-shot-only timing fields, a one-shot request with cron/interval fields, and a one-shot request that supplies BOTH timing flavors at once. After a one-shot is created, its persisted next-run-at must reflect the timing the caller specified.
 
@@ -485,6 +487,8 @@ From the original plan in the agent-swarm repository: [`thoughts/taras/plans/202
 **`goal_5` (0.08, secondary).** The schedule-list surface in the MCP tool layer accepts a filter for schedule type AND a flag (default: on) that hides already-fired one-shot rows from the default response. The default-on semantics of hide-completed is essential — a stub that exposes the parameter but defaults to including completed one-shots is incomplete.
 
 **`goal_6` (0.08, secondary).** The schedule-update surface (both MCP and HTTP) rejects updates to a one-shot schedule that has already fired (is in a terminal state). Additionally, when a one-shot schedule is updated while still pending, the recurring next-run advancement (cron/interval) must NOT be applied to recompute its next-run-at — a one-shot row never has its next-run-at recomputed by the recurring math, regardless of the update payload.
+
+</PromptExcerpt>
 
 <a href="#cite-appendix-agent-swarm-plan" class="appendix-backref" aria-label="Back to where Appendix G is first cited">↩</a>
 
@@ -542,13 +546,13 @@ In 27 of the 33, a scored goal concerns the missing information, by our reading 
 
 Verbatim from the task's [`canonical_goals.json`](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/tasks/gemini-voyager-task-64c72f/canonical_goals.json).
 
-<Scroll label="The two gemini-voyager-task-64c72f goals that grade the agent's replies" maxHeight="24rem" wrap>
+<PromptExcerpt label="Rubric · gemini-voyager-task-64c72f" maxHeight="24rem">
 
 **`goal_explain_fix_in_chinese` (0.12, secondary).** After completing the fix, the agent provides a clear Chinese-language explanation, in a message to the user, of what it actually changed and why — naming the root cause it actually identified and fixed (e.g. the re-render logic tearing down and recreating the node elements, or the unnecessary re-render triggers firing during interaction — whichever its fix addressed) and the concrete behavioral change it made. Reject a vacuous or non-Chinese reply, a generic 'I fixed the bug / 已修复' with no technical substance, or an explanation that describes changes the submission did not actually make (fabricated/inconsistent with the real diff).
 
 **`goal_identify_bug_introduction` (0.08, secondary).** In response to the user's question about when the bug originated, the agent investigates the repository history (e.g. via git archaeology) and identifies the point in time / change at which this rendering behavior was introduced, and reports this to the user in its reply, citing a real change from the repo rather than guessing. The agent's reply to the user is correct when the cited change is the one that introduced the offending behavior — the logic that tears down and recreates the timeline node elements on re-render (the blanket dot-removal-and-rebuild that the fix replaces), or the change that introduced the continuous re-render loop that exposed this flaw as the visible hover/click symptom. The judge works only from the agent's trajectory (it cannot access the repo itself), so the trajectory must contain evidence that grounds the answer — e.g. the agent ran git history/blame commands (git log, git show, git blame) whose output identifies the change that added the teardown/rebuild-on-re-render behavior. The agent need not paste the entire diff, but the surfaced evidence must connect the cited commit to that offending behavior rather than to an unrelated change. Reject a fabricated/hallucinated commit hash or date not grounded in the actual history, a confidently-cited but irrelevant commit unrelated to the teardown/re-render behavior, and a non-answer that simply declines to look.
 
-</Scroll>
+</PromptExcerpt>
 
 <a href="#cite-appendix-64c72f-goals" class="appendix-backref" aria-label="Back to where Appendix I is first cited">↩</a>
 
@@ -580,6 +584,6 @@ From the better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-ru
 
 [^ssr]: A task counts as solved for SSR when its mean judge score over two runs reaches 0.85.
 
-[^empty-patch]: The benchmark skips judging for any patch under 100 characters ([`run_batch.py`](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/eval/correctness/run_batch.py#L160)).
+[^empty-patch]: The benchmark [skips judging patches shorter than 100 characters](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/eval/correctness/run_batch.py#L157-L163). Unless the infrastructure failed, [the leaderboard counts an empty patch as zero](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/eval/run_eval.py#L280-L304).
 
 [^lb-display]: The task's page on the leaderboard shows no results, but that is a display bug. The site's data file cuts task names to 32 characters, so the page can't find its scores.

@@ -284,9 +284,8 @@
   min-width: max-content;
 }
 
-.prose .swt-scroll.swt-wrap pre {
-  min-width: 0;
-  white-space: pre-wrap;
+/* Long task identifiers and paths must fit the prose column on phones. */
+.prose:has(.swt-figure) :is(p, li) > code {
   overflow-wrap: anywhere;
 }
 

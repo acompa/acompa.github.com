@@ -4,14 +4,13 @@ import './charts.css';
 interface Props {
   label: string;
   maxHeight?: string;
-  wrap?: boolean;
   class?: string;
 }
 
-const { label, maxHeight = '24rem', wrap = false, class: className } = Astro.props;
+const { label, maxHeight = '24rem', class: className } = Astro.props;
 ---
 <div
-  class:list={['swt-scroll', className, { 'swt-wrap': wrap }]}
+  class:list={['swt-scroll', className]}
   style={`--swt-max-height: ${maxHeight}`}
   tabindex="0"
   role="region"
