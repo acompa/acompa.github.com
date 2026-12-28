@@ -223,9 +223,11 @@ Omitted information also takes the form of blocked network requests. SWE-Togethe
 
 Both `pi-mono-auto-90748a5d` and `pi-mono-auto-cad40af4` open with a blocked link, and only one of their 89 combined public trials scored above $\tau=0.85$. The first can't pass if the judge follows its rubric, as shown above, but the second depends on what the PR says.
 
-Task `cad40af4` starts with the same review request as `90748a5d`. This time the PR changes when typing `/` opens an autocomplete menu. The prompt links to the PR without describing the change.
+Task `cad40af4` starts with the same review request as `90748a5d`. This time [PR #907](https://github.com/earendil-works/pi/pull/907) changes when typing `/` opens an autocomplete menu. The [opening prompt](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/tasks/pi-mono-auto-cad40af4/instruction.md#L1-L5) links to the PR without describing the change.
 
-A follow-up message asks for the menu to open only "if the first char in the first line is /". A goal worth 0.50 also requires the menu to stay closed if _any other line_ contains text. In the original session, the agent learned that rule from the PR and its linked issue. Here, both links are blocked. The closest hint in the conversation mentions only text _above_ the `/`.
+A follow-up message asks for the menu to open only "if the first char in the first line is /". Suppose the user types `/` at the start of the first line and there's already text on the second. Should the menu open?
+
+[Issue #904](https://github.com/earendil-works/pi/issues/904) says it should stay closed. A [rubric goal worth 0.50](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/tasks/pi-mono-auto-cad40af4/canonical_goals.json#L12-L16) requires that behavior whenever any other line contains non-whitespace text. In the original session, the agent read the PR and the issue. In the benchmark, both are blocked. The user's examples only mention text _above_ the `/`.
 
 In both of my local Sonnet 5.5 runs, the agent tried to open the PR, failed and checked only whether the cursor was on the first line. On the public leaderboard, the only trial to score above 0.50 was a perfect run by Grok 4.7.
 
