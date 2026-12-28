@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
-import { isIP } from 'node:net';
 import path from 'node:path';
+import { isOwnRequest } from './access.mjs';
 import { createPost, formatDateYmd, parsePost, updatePost, unreadableFields } from './post-file.mjs';
 
 const SLUG_RE = /^[a-z0-9][a-z0-9._-]*$/i;
@@ -24,14 +24,6 @@ function toAstroUrlSlug(fileSlug) {
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '')
     .replace(/^-+|-+$/g, '');
-}
-
-/** Any page in the browser can send requests here, and this API writes files. */
-function isOwnRequest({ headers }) {
-  const host = headers.host ?? '';
-  const name = host.replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
-  const local = name === 'localhost' || name.endsWith('.localhost') || isIP(name) !== 0;
-  return local && (!headers.origin || headers.origin.replace(/^https?:\/\//, '') === host);
 }
 
 function describePost(slug, ext, raw) {

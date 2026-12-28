@@ -9,6 +9,8 @@ export interface Props {
 
 const { title, description, noindex = false } = Astro.props as Props;
 const pageTitle = title ? `${title} · Alejandro Companioni` : 'Alejandro Companioni';
+const preview = import.meta.env.DEV && process.env.TAILSCALE_PREVIEW_ORIGIN;
+const editorUrl = preview && Astro.params.slug ? `/editor?slug=${encodeURIComponent(Astro.params.slug)}` : '/editor';
 ---
 <!doctype html>
 <html lang="en">
@@ -32,7 +34,9 @@ const pageTitle = title ? `${title} · Alejandro Companioni` : 'Alejandro Compan
           <a href="/">Home</a>
           <a href="/posts">Posts</a>
           <a href="/about">About</a>
-          {import.meta.env.DEV && <a href="/editor" class="dev-nav-link" target="_top">Editor</a>}
+          {import.meta.env.DEV && (
+            <a href={editorUrl} class="dev-nav-link" target="_top">{preview ? 'Previews' : 'Editor'}</a>
+          )}
         </nav>
       </div>
     </header>

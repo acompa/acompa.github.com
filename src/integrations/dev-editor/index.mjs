@@ -1,24 +1,48 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { previewAccess } from './access.mjs';
 import { createEditorApiPlugin } from './api.mjs';
 import { createIslandsPlugin } from './islands.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /**
- * Dev-only Astro integration that mounts:
+ * Shared previews mount only the read-only picker at `/editor`. Local dev mounts:
  *  - `/editor` in-place post editor
  *  - `/__editor/islands/[slug]` the rendered components of an MDX post
  *  - `/__editor/api/*` local file read/write/upload middleware
  *
  * Completely inactive during `astro build` so zero editor code ships to production.
  */
-export default function devEditor() {
+export default function devEditor({ previewOrigin } = {}) {
   return {
     name: 'acompa-dev-editor',
     hooks: {
       'astro:config:setup'({ command, config, injectRoute, injectScript, updateConfig }) {
         if (command !== 'dev') {
+          return;
+        }
+
+        if (![false, 'localhost', '127.0.0.1', '::1'].includes(config.server.host)) {
+          throw new Error('Keep Astro on loopback. Use npm run dev:tailscale to share a read-only preview.');
+        }
+
+        if (previewOrigin !== undefined) {
+          const url = new URL(previewOrigin);
+          const magicDNS = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+\.ts\.net$/;
+          if (url.origin !== previewOrigin || url.protocol !== 'https:' || !magicDNS.test(url.hostname)) {
+            throw new Error('Expected the exact HTTPS origin of the Tailscale node.');
+          }
+          // The shared process never mounts the writable API or the MDX editing routes.
+          injectRoute({ pattern: '/editor', entrypoint: path.join(__dirname, 'PreviewPage.astro') });
+          updateConfig({
+            server: { host: '127.0.0.1', allowedHosts: [url.hostname] },
+            devToolbar: { enabled: false },
+            vite: {
+              server: { cors: false, strictPort: true },
+              plugins: [previewAccess(previewOrigin)],
+            },
+          });
           return;
         }
 

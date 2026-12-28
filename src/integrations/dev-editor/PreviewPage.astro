@@ -1,0 +1,95 @@
+---
+import { getVisibleBlogPosts } from '../../src/lib/posts';
+
+const posts = await getVisibleBlogPosts();
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Post previews · Alejandro Companioni</title>
+    <link rel="stylesheet" href="/styles/global.css" />
+  </head>
+  <body>
+    {posts.length ? (
+      <>
+        <header>
+          <label for="post">Read-only</label>
+          <select id="post" aria-label="Choose a post">
+            {posts.map(({ slug, id, data }) => (
+              <option value={slug} data-file={id.replace(/\.mdx?$/, '')}>
+                {data.draft && 'Draft · '}{data.unlisted && 'Unlisted · '}{data.title}
+              </option>
+            ))}
+          </select>
+          <a id="open" target="_top">Open ↗</a>
+        </header>
+        <iframe title="Live rendered post preview"></iframe>
+      </>
+    ) : <p>No posts to preview.</p>}
+    <script>
+      const picker = document.querySelector('select');
+      if (picker) {
+        const frame = document.querySelector('iframe')!;
+        const open = document.querySelector<HTMLAnchorElement>('#open')!;
+        const url = new URL(location.href);
+        const slug = url.searchParams.get('slug');
+        const post = Array.from(picker.options).find((option) => option.value === slug || option.dataset.file === slug);
+        if (post) picker.value = post.value;
+
+        const showPost = () => {
+          const slug = picker.value;
+          url.searchParams.set('slug', slug);
+          history.replaceState(null, '', url);
+          open.href = `/posts/${encodeURIComponent(slug)}/`;
+          frame.src = open.href;
+        };
+        picker.addEventListener('change', showPost);
+        showPost();
+      }
+    </script>
+  </body>
+</html>
+
+<style>
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100vh;
+    height: 100dvh;
+    border-top-width: 4px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--card-bg);
+    font: 0.85rem ui-monospace, monospace;
+    white-space: nowrap;
+  }
+  label { color: var(--text-muted); }
+  select {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0 0.5rem;
+    font: 1rem Georgia, serif;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    text-overflow: ellipsis;
+  }
+  a { line-height: 44px; }
+  iframe {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    border: 0;
+  }
+</style>

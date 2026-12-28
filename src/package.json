@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
+    "dev:tailscale": "node integrations/dev-editor/tailscale.mjs",
     "build": "astro build",
     "preview": "astro preview",
     "test": "node --test integrations/dev-editor/dev-editor.test.mjs",

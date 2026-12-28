@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,11 +11,11 @@ const projectDir = fileURLToPath(new URL('../../', import.meta.url));
 
 const head = (file) => `---\ntitle: "${file.replace(/\.mdx?$/, '')}"\ndescription: "D"\npubDate: 2026-01-01\ndraft: true\n---\n\n`;
 
-function freePort() {
+function freePort(host) {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
     server.once('error', reject);
-    server.listen(0, 'localhost', () => {
+    server.listen(0, host, () => {
       const { port } = server.address();
       server.close(() => resolve(port));
     });
@@ -25,7 +26,7 @@ function freePort() {
  * Runs `astro dev` on a temporary copy of the site that holds only `posts`, so a test can never
  * write to a real post. `posts` maps a file name to the text below its frontmatter.
  */
-export async function startSite(posts) {
+export async function startSite(posts, { previewOrigin } = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'editor-site-')));
   for (const name of ['src', 'public', 'integrations', 'package.json', 'tsconfig.json']) {
     fs.cpSync(path.join(projectDir, name), path.join(root, name), {
@@ -51,12 +52,13 @@ export default { ...site, cacheDir: './.cache/astro', devToolbar: { enabled: fal
   const write = (file, body) => fs.writeFileSync(path.join(blogDir, file), head(file) + body);
   for (const [file, body] of Object.entries(posts)) write(file, body);
 
-  const port = await freePort();
-  const url = `http://localhost:${port}`;
+  const host = previewOrigin ? '127.0.0.1' : 'localhost';
+  const port = await freePort(host);
+  const url = `http://${host}:${port}`;
   let log = '';
   const server = spawn(process.execPath, ['node_modules/astro/astro.js', 'dev', '--port', String(port)], {
     cwd: root,
-    env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', NODE_TEST_CONTEXT: '' },
+    env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', NODE_TEST_CONTEXT: '', TAILSCALE_PREVIEW_ORIGIN: previewOrigin },
   });
   for (const stream of [server.stdout, server.stderr]) stream.on('data', (data) => (log += data));
   const stopped = new Promise((resolve) => server.once('exit', resolve));
@@ -67,8 +69,15 @@ export default { ...site, cacheDir: './.cache/astro', devToolbar: { enabled: fal
     fs.rmSync(root, { recursive: true, force: true });
   };
 
+  const headers = { host: new URL(previewOrigin ?? url).host };
+  const ready = () => new Promise((resolve) => {
+    http.get(`${url}/editor/`, { headers }, (res) => {
+      res.resume();
+      resolve(res.statusCode === 200);
+    }).on('error', () => resolve(false));
+  });
   const deadline = Date.now() + 60_000;
-  while (!(await fetch(`${url}/editor/`).then((res) => res.ok, () => false))) {
+  while (!(await ready())) {
     if (server.exitCode !== null || Date.now() > deadline) {
       await stop();
       throw new Error(`The dev server did not start.\n${log}`);
