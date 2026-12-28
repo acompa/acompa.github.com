@@ -308,10 +308,10 @@ No public trial score has exceeded 0.62 on this task: 13 of 45 trials scored 0.6
 My audit of SWE-Together was informed, in part, by [the contribution guidelines of the Harbor framework](https://www.harborframework.com/docs/datasets/adapters-human), which require oracle (reference) and no-op verification results for new adapters. In the spirit of those guidelines, I recommend the following changes:
 
 - **Ensure that every reference answer passes the task's verifiers.** For SWE-Together, this would mean that the reference answer must succeed on all deterministic tests while receiving a judge score which satisfies the pass threshold of $\tau=0.85$.
-- **Confirm that empty answers cannot pass the task's verifiers (unless explicitly intended).** While the benchmark's judging logic excludes empty answers, its deterministic tests should also reject any answer which fail to solve the task. (Relatedly, task verifiers should not consist solely of P2P tests.)
+- **Confirm that empty answers cannot pass the task's verifiers (unless explicitly intended).** While the benchmark's judging logic excludes empty answers, its deterministic tests should also reject any answer which fails to solve the task. (Relatedly, task verifiers should not consist solely of P2P tests.)
 - **Bundle all information required to complete the task into the environment.** Blocking GitHub keeps agents from copying the merged fix, but then the content of relevant issues and pull requests needs to be in the environment. Including it also avoids two failure modes: retrieval failure against live pages, and _temporal leakage_, where a page's content changes after the benchmark's authors have reviewed it.
 
-Beyond those guideline-inspired suggestions, I offer two others:
+Beyond those guideline-inspired suggestions, I offer three others:
 
 - **Provide the agent's trajectory to the judge along with its patch, or remove the goals which depend on the trajectory.** Some rubric goals grade the agent's replies, which the judge never sees. The paper itself acknowledges that a final patch cannot express these requirements. If the trajectory is included, reference answers should be judged alongside their recorded sessions, too.
 - **Investigate every reference answer on which the tests and the judge disagree.** While the authors explain that tests alone can be misleading, test-judge disagreement still suggests a verifier or reference which should be inspected and tuned.
@@ -321,11 +321,11 @@ Beyond those guideline-inspired suggestions, I offer two others:
 
 Benchmark design requires significant effort. Model capabilities are rapidly evolving, and eval tasks, environments and verifiers must challenge these models while defending against unfair scoring and missing information. SWE-Together offers an informative, open-source example which mostly succeeds in balancing these goals. I'm grateful to the authors for sharing their work publicly, as I've learned tremendously from it.
 
-I started this audit with two inexpensive checks: submit nothing, and submit the reference answer. An empty answer earned test credit on 34 of the 106 tasks I could run, and only 38 of 91 reference answers earned full test credit and passed the judge. Inspecting some of the traces for these cases surfaced structural issues in rubric design, task instruction, and verifier scoring. Benchmarks which rely on both judging and hard verifiers should share both scores to provide their readers with useful details for interpretability and reproducibility.
+As an exercise, I started this audit by asking two questions: what happens when I (1) submit nothing or (2) submit the reference answer? An empty answer earned test credit on 34 of the 106 tasks I could run, and only 38 of 91 reference answers earned full test credit and passed the judge. Inspecting some of the traces for these cases surfaced structural issues in rubric design, task instruction, and verifier scoring. Benchmarks which rely on both judging and hard verifiers should share both scores to provide their readers with useful details for interpretability and reproducibility, while ensuring that both groups of verifiers provide useful signal in validating an agent's task outcomes.
 
 ### AI disclosure
 
-I worked on this audit with Claude. I chose the questions and experiments, which were executed by Claude. I then framed the benchmark's shortcomings across verifiers, simulated users, and tasks and environments, and wrote this post with extensive editing support from Claude. A few counts rest on Claude's reading of the rubrics, tests and judge verdicts, which I've noted where they appear.
+I worked on this audit with Claude and Gemini. I chose the questions and experiments, which were executed by Claude. I then framed the benchmark's shortcomings across verifiers, simulated users, and tasks and environments, and wrote this post with editing support from Claude and Gemini. A few counts rest on Claude's reading of the rubrics, tests and judge verdicts, which I've noted where they appear.
 
 I'm responsible for any mistakes.
 
