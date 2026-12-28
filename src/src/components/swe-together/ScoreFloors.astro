@@ -179,7 +179,7 @@ const regressionOnly = above.filter((t) => t.credit === 'R').length;
     const xTitle = svgEl('text', { class: 'swt-axis-title', x: bandX(1) + (10 * band) / 2, y: height - 6, 'text-anchor': 'middle' }, svg);
     xTitle.textContent = 'Test score with no changes';
     const yTitle = svgEl('text', { class: 'swt-axis-title', x: 0, y: byTop - 5, 'text-anchor': 'start' }, svg);
-    yTitle.textContent = `% of ${nTasks} tasks`;
+    yTitle.textContent = width < 310 ? '% of tasks' : `% of ${nTasks} tasks`;
 
     const tooltip = createTooltip(host);
     const wired = wireMarks(

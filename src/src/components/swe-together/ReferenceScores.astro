@@ -4,7 +4,6 @@ import data from '../../data/swe-together/tasks.json';
 
 const PASS = 0.85;
 const meanOf = (a: number, b: number) => Math.round((a + b) * 1000) / 2000;
-const nModels = data.source.leaderboardModels;
 
 const refs = data.tasks.filter((t) => t.hasReference);
 const plotted = refs
@@ -54,7 +53,7 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
   <div class="swt-refs-grid">
     <div
       class="swt-plot"
-      data-swt-refs={JSON.stringify({ pass: PASS, nModels, points: plotted })}
+      data-swt-refs={JSON.stringify({ pass: PASS, points: plotted })}
       role="group"
       aria-label={`Scatter plot of ${plotted.length} reference answers: test score against mean judge score. ${passing} are at or above the 0.85 pass line. Use arrow keys to move between points.`}
     ></div>
@@ -136,10 +135,10 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
   import { createTooltip, svgEl, fmt, wireMarks } from './tooltip';
 
   interface Point { task: string; test: number; a: number; b: number; mean: number; best: number | null; models: string[] }
-  interface Payload { pass: number; nModels: number; points: Point[] }
+  interface Payload { pass: number; points: Point[] }
 
-  let R = 5;
-  let MIN_DIST = 2 * R + 1.5;
+  const R = 4;
+  const MIN_DIST = 2 * R + 1.5;
 
   const fmtMean = (v: number) => (Math.abs(v * 100 - Math.round(v * 100)) < 1e-9 ? v.toFixed(2) : v.toFixed(3));
 
@@ -197,8 +196,6 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
     host.querySelector('.swt-tooltip')?.remove();
 
     const width = host.clientWidth;
-    R = 4;
-    MIN_DIST = 2 * R + 1.5;
     const m = { top: 34, right: 1, bottom: 44, left: 50 };
     const innerW = width - m.left - m.right;
     const innerH = width < 480 ? Math.min(innerW, 300) : 220;
@@ -290,6 +287,7 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
     const cells = JSON.parse(wrap.dataset.swtMatrix ?? '{}') as Record<string, { name: string; tasks: string[] }>;
     const plot = wrap.closest('figure')?.querySelector<HTMLElement>('[data-swt-refs]');
     const tip = createTooltip(wrap);
+    let pinned: HTMLElement | null = null;
     const clear = () => {
       tip.hide();
       plot?.querySelector('svg')?.classList.remove('swt-dimmed');
@@ -317,13 +315,47 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
       if (el && table) el.style.top = `${Math.round(table.getBoundingClientRect().bottom - wr.top + 6)}px`;
     };
     for (const td of wrap.querySelectorAll<HTMLElement>('.swt-cell')) {
-      td.addEventListener('pointerenter', () => show(td));
-      td.addEventListener('pointerleave', clear);
-      td.addEventListener('focus', () => show(td));
-      td.addEventListener('blur', clear);
-      td.addEventListener('click', () => (td.classList.contains('swt-active') ? clear() : show(td)));
-      td.addEventListener('keydown', (e) => { if (e.key === 'Escape') { clear(); td.blur(); } });
+      td.addEventListener('pointerenter', (e) => {
+        if ((e as PointerEvent).pointerType === 'mouse' && pinned === null) show(td);
+      });
+      td.addEventListener('pointerleave', (e) => {
+        if ((e as PointerEvent).pointerType === 'mouse' && pinned === null) clear();
+      });
+      td.addEventListener('focus', () => {
+        if (pinned !== td) pinned = null;
+        show(td);
+      });
+      td.addEventListener('blur', () => {
+        if (pinned !== td) clear();
+      });
+      td.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (pinned === td) {
+          pinned = null;
+          clear();
+          return;
+        }
+        pinned = td;
+        td.focus({ preventScroll: true });
+        show(td);
+      });
+      td.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          pinned = null;
+          clear();
+          td.blur();
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          td.click();
+        }
+      });
     }
+    document.addEventListener('click', () => {
+      if (pinned !== null) {
+        pinned = null;
+        clear();
+      }
+    });
   }
 
   for (const host of document.querySelectorAll<HTMLElement>('[data-swt-refs]')) {
