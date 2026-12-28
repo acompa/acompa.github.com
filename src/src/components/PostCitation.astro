@@ -1,0 +1,33 @@
+---
+import { Code } from 'astro:components';
+
+interface Props {
+  citationKey: string;
+  title: string;
+  pubDate: Date;
+  slug: string;
+}
+
+const { citationKey, title, pubDate, slug } = Astro.props;
+
+const url = new URL(`/posts/${slug}/`, Astro.site).href;
+const month = pubDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }).toLowerCase();
+const bibtexTitle = title.replace(/[&%$#_]/g, '\\$&');
+
+// The doubled braces keep BibTeX styles from lowercasing names in the title.
+const bibtex = `@misc{${citationKey},
+  author       = {Companioni, Alejandro},
+  title        = {{${bibtexTitle}}},
+  year         = {${pubDate.getUTCFullYear()}},
+  month        = ${month},
+  howpublished = {\\url{${url}}},
+  note         = {Blog post}
+}`;
+---
+<section class="post-citation" aria-labelledby="cite-this-post">
+  <h2 id="cite-this-post">Cite this post</h2>
+  <div class="code-block" data-language="bibtex">
+    <button type="button" class="code-block-copy" aria-label="Copy BibTeX citation">Copy</button>
+    <Code code={bibtex} lang="bibtex" themes={{ light: 'vitesse-light', dark: 'vitesse-dark' }} />
+  </div>
+</section>

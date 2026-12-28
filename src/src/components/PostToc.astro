@@ -1,0 +1,58 @@
+---
+import type { MarkdownHeading } from 'astro';
+
+interface Props {
+  headings: MarkdownHeading[];
+  /** The post's source, used to restore inline code that heading text drops. */
+  source: string;
+}
+
+const { headings, source } = Astro.props;
+
+const sourceHeadings = [...source.matchAll(/^## +(.+?)\s*$/gm)].map((match) => match[1]);
+
+const entries = headings
+  .filter(({ depth, slug }) => depth === 2 && slug !== 'footnote-label')
+  .map(({ slug, text }) => {
+    const raw = sourceHeadings.find((heading) => heading.replaceAll('`', '') === text) ?? text;
+    // Splitting on backticks puts code spans at the odd positions.
+    return { slug, parts: raw.split('`') };
+  });
+---
+<nav class="post-toc" aria-labelledby="post-toc-label">
+  <p id="post-toc-label" class="post-toc-label">Contents</p>
+  <ul>
+    {entries.map(({ slug, parts }) => (
+      <li><a href={`#${slug}`}>{parts.map((part, i) => (i % 2 ? <code>{part}</code> : part))}</a></li>
+    ))}
+  </ul>
+</nav>
+
+<style>
+  .post-toc {
+    margin: 2rem 0 2.25rem;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+
+  .post-toc .post-toc-label {
+    margin: 0 0 0.5rem;
+    font-family: 'Overpass Mono', 'Courier New', monospace;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+
+  .post-toc ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .post-toc li {
+    margin-bottom: 0.3rem;
+  }
+
+  .post-toc code {
+    overflow-wrap: anywhere;
+  }
+</style>

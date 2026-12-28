@@ -1,0 +1,21 @@
+---
+import './charts.css';
+
+interface Props {
+  label: string;
+  maxHeight?: string;
+}
+
+const { label, maxHeight = '24rem' } = Astro.props;
+---
+<div
+  class="swt-scroll swt-traj-box"
+  style={`--swt-max-height: ${maxHeight}`}
+  tabindex="0"
+  role="region"
+  aria-label={label}
+>
+  <ol class="swt-traj">
+    <slot />
+  </ol>
+</div>

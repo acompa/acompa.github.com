@@ -1,0 +1,375 @@
+---
+import './charts.css';
+import data from '../../data/swe-together/tasks.json';
+
+const PASS = 0.85;
+const meanOf = (a: number, b: number) => Math.round((a + b) * 1000) / 2000;
+
+const refs = data.tasks.filter((t) => t.hasReference);
+const plotted = refs
+  .filter((t) => t.refTest !== null)
+  .map((t) => ({
+    task: t.task,
+    test: t.refTest as number,
+    a: t.judgeA as number,
+    b: t.judgeB as number,
+    mean: meanOf(t.judgeA as number, t.judgeB as number),
+    best: t.leaderboard?.best ?? null,
+    models: t.leaderboard?.models ?? [],
+  }))
+  .sort((p, q) => p.test - q.test || p.mean - q.mean || p.task.localeCompare(q.task));
+const noTest = refs.filter((t) => t.refTest === null);
+const passing = plotted.filter((p) => p.mean >= PASS).length;
+
+// Confusion matrix: earns full test credit (test score 1.0) against passes the judge (mean at or above PASS).
+const EPS = 1e-9;
+const allTests = (p: { test: number }) => p.test >= 1 - EPS;
+const judgePass = (p: { mean: number }) => p.mean >= PASS - EPS;
+const cellKey = (p: { test: number; mean: number }) => `${allTests(p) ? 't' : 'f'}${judgePass(p) ? 'j' : 'n'}`;
+const cellTasks = (key: string) => plotted.filter((p) => cellKey(p) === key).map((p) => p.task).sort();
+const matrix = [
+  { label: 'Judge passes', cells: [{ key: 'tj', name: 'both pass' }, { key: 'fj', name: 'judge only' }] },
+  { label: 'Judge fails', cells: [{ key: 'tn', name: 'tests only' }, { key: 'fn', name: 'both fail' }] },
+].map((row) => ({ ...row, cells: row.cells.map((c) => ({ ...c, tasks: cellTasks(c.key) })) }));
+const maxCell = Math.max(...matrix.flatMap((r) => r.cells.map((c) => c.tasks.length)));
+const sharePct = (n: number) => `${Math.round((n / plotted.length) * 100)}%`;
+const tint = (n: number) => Math.round(6 + (n / maxCell) * 40);
+const colTotals = [0, 1].map((k) => matrix.reduce((sum, r) => sum + r.cells[k].tasks.length, 0));
+const matrixSummary = matrix.flatMap((r) => r.cells).map((c) => `${c.tasks.length} ${c.name}`).join(', ');
+
+const modelList = (models: string[]) =>
+  models.length <= 3 ? models.join(', ') : `${models.slice(0, 3).join(', ')} and ${models.length - 3} more`;
+const tableRows = [...plotted, ...noTest.map((t) => ({
+  task: t.task, test: null, a: t.judgeA as number, b: t.judgeB as number,
+  mean: meanOf(t.judgeA as number, t.judgeB as number), best: t.leaderboard?.best ?? null, models: t.leaderboard?.models ?? [],
+}))].sort((p, q) => p.task.localeCompare(q.task));
+---
+<figure class="swt-figure swt-refs">
+  <ul class="swt-legend" aria-hidden="true">
+    <li><span class="swt-swatch swt-swatch-dot swt-swatch-hollow"></span>Mean judge score 0.85 or above</li>
+    <li><span class="swt-swatch swt-swatch-dot swt-swatch-strong"></span>Below 0.85</li>
+    <li><span class="swt-swatch swt-swatch-dash"></span>Pass line (judge score 0.85)</li>
+  </ul>
+  <div class="swt-refs-grid">
+    <div
+      class="swt-plot"
+      data-swt-refs={JSON.stringify({ pass: PASS, points: plotted })}
+      role="group"
+      aria-label={`Scatter plot of ${plotted.length} reference answers: test score against mean judge score. ${passing} are at or above the 0.85 pass line. Use arrow keys to move between points.`}
+    ></div>
+    <div class="swt-matrix-wrap" data-swt-matrix={JSON.stringify(Object.fromEntries(matrix.flatMap((r) => r.cells).map((c) => [c.key, { name: c.name, tasks: c.tasks }])))}>
+      <table class="swt-matrix">
+        <caption class="swt-sr-only">The same {plotted.length} reference answers, by whether they earn full test credit and pass the judge</caption>
+        <thead>
+          <tr>
+            <td></td>
+            <th scope="col">Full test credit</th>
+            <th scope="col">Partial or none</th>
+            <td></td>
+          </tr>
+        </thead>
+        <tbody>
+          {matrix.map((row) => (
+            <tr>
+              <th scope="row">{row.label}</th>
+              {row.cells.map((c) => (
+                <td
+                  class="swt-cell"
+                  style={`--swt-cell: ${tint(c.tasks.length)}%`}
+                  data-cell={c.key}
+                  tabindex="0"
+                  aria-label={`${row.label}, ${c.key[0] === 't' ? 'full test credit' : 'partial or no test credit'}: ${c.tasks.length} (${sharePct(c.tasks.length)}), ${c.name}`}
+                >
+                  <span class="swt-cell-name">{c.name}</span>
+                  <span class="swt-cell-n">{c.tasks.length}</span>
+                  <span class="swt-cell-pct">{sharePct(c.tasks.length)}</span>
+                </td>
+              ))}
+              <td class="swt-total">{row.cells.reduce((sum, c) => sum + c.tasks.length, 0)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td></td>
+            {colTotals.map((n) => <td class="swt-total">{n}</td>)}
+            <td class="swt-total">{plotted.length}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+  <figcaption class="swt-caption">
+    Each point is a reference answer, placed by its test score and mean judge score. The table splits the same answers by whether they earn full test credit and pass the judge; hover over or tap a cell to find its points.
+  </figcaption>
+  <details class="swt-details">
+    <summary>Data: all {refs.length} reference answers</summary>
+    <div class="swt-scroll" tabindex="0" role="region" aria-label="Reference answer scores">
+      <table>
+        <thead>
+          <tr>
+            <th>Task</th><th class="swt-num">Test</th><th class="swt-num">Judge A</th><th class="swt-num">Judge B</th>
+            <th class="swt-num">Mean</th><th class="swt-num">Leaderboard best</th><th>Model</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tableRows.map((r) => (
+            <tr>
+              <td class="swt-task">{r.task}</td>
+              <td class="swt-num">{r.test === null ? 'none' : r.test.toFixed(2)}</td>
+              <td class="swt-num">{r.a.toFixed(2)}</td>
+              <td class="swt-num">{r.b.toFixed(2)}</td>
+              <td class="swt-num">{Number.isInteger(Math.round(r.mean * 1000) / 10) ? r.mean.toFixed(2) : r.mean.toFixed(3)}</td>
+              <td class="swt-num">{r.best === null ? '' : r.best.toFixed(2)}</td>
+              <td>{modelList(r.models)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>Of the {plotted.length} with a test score: {matrixSummary}.</p>
+    </div>
+  </details>
+</figure>
+
+<script>
+  import { createTooltip, svgEl, fmt, wireMarks } from './tooltip';
+
+  interface Point { task: string; test: number; a: number; b: number; mean: number; best: number | null; models: string[] }
+  interface Payload { pass: number; points: Point[] }
+
+  const R = 4;
+  const MIN_DIST = 2 * R + 1.5;
+
+  const fmtMean = (v: number) => (Math.abs(v * 100 - Math.round(v * 100)) < 1e-9 ? v.toFixed(2) : v.toFixed(3));
+
+  function modelList(models: string[]) {
+    return models.length <= 3 ? models.join(', ') : `${models.slice(0, 3).join(', ')} and ${models.length - 3} more`;
+  }
+
+  /** Deterministic placement: each point takes the first free spot on a golden-angle spiral around its true position. */
+  function place(points: Point[], sx: (v: number) => number, sy: (v: number) => number, bounds: { x0: number; x1: number; y0: number; y1: number }, pass: number) {
+    // A spread point never crosses the pass line: points at or above it stay on or above it, the rest stay below.
+    const passY = sy(pass);
+    const placed: { x: number; y: number }[] = [];
+    const order = points.map((_, i) => i).sort((i, j) => {
+      const p = points[i], q = points[j];
+      return q.mean - p.mean || q.test - p.test || p.task.localeCompare(q.task);
+    });
+    const out: { x: number; y: number }[] = new Array(points.length);
+    for (const i of order) {
+      const tx = sx(points[i].test), ty = sy(points[i].mean);
+      let spot = { x: tx, y: ty };
+      for (let k = 0; k < 4000; k++) {
+        const r = 3.2 * Math.sqrt(k);
+        const ang = k * 2.399963;
+        const x = tx + r * Math.cos(ang), y = ty + r * Math.sin(ang);
+        if (x < bounds.x0 || x > bounds.x1 || y < bounds.y0 || y > bounds.y1) continue;
+        if (points[i].mean >= pass ? y > passY + 0.5 : y < passY + R + 1) continue;
+        if (placed.every((p) => (p.x - x) ** 2 + (p.y - y) ** 2 >= MIN_DIST ** 2)) { spot = { x, y }; break; }
+      }
+      placed.push(spot);
+      out[i] = spot;
+    }
+    return out;
+  }
+
+  /** Side by side, line the matrix cells up with the scatter's frame: same top and bottom edge. */
+  function syncMatrix(host: HTMLElement, frameTop: number, frameH: number) {
+    const wrap = host.closest('figure')?.querySelector<HTMLElement>('.swt-matrix-wrap');
+    const table = wrap?.querySelector<HTMLElement>('table');
+    if (!wrap || !table) return;
+    wrap.style.paddingTop = '';
+    table.style.removeProperty('--swt-cell-h');
+    const stacked = wrap.getBoundingClientRect().top >= host.getBoundingClientRect().bottom - 1;
+    if (stacked) return;
+    const spacing = parseFloat(getComputedStyle(table).borderSpacing.split(' ').pop() ?? '0') || 0;
+    table.style.setProperty('--swt-cell-h', `${(frameH - spacing) / 2}px`);
+    const firstCell = table.querySelector<HTMLElement>('.swt-cell');
+    if (!firstCell) return;
+    const offset = firstCell.getBoundingClientRect().top - wrap.getBoundingClientRect().top;
+    wrap.style.paddingTop = `${Math.max(0, frameTop - offset)}px`;
+  }
+
+  function render(host: HTMLElement, payload: Payload, state: { focus: number; dispose?: () => void }) {
+    state.dispose?.();
+    host.querySelector('svg')?.remove();
+    host.querySelector('.swt-tooltip')?.remove();
+
+    const width = host.clientWidth;
+    const m = { top: 34, right: 1, bottom: 44, left: 50 };
+    const innerW = width - m.left - m.right;
+    const innerH = width < 480 ? Math.min(innerW, 300) : 220;
+    // The headroom above the frame takes spread points from the crowded top-right corner.
+    const padX = Math.max(16, Math.round(innerW * 0.05));
+    const padY = Math.max(16, Math.round(innerH * 0.06));
+    const height = m.top + innerH + m.bottom;
+    const fx0 = m.left, fx1 = m.left + innerW, fy0 = m.top, fy1 = m.top + innerH;
+    const sx = (v: number) => fx0 + padX + v * (innerW - 2 * padX);
+    const sy = (v: number) => fy1 - padY - v * (innerH - 2 * padY);
+
+    const svg = svgEl('svg', { width, height, viewBox: `0 0 ${width} ${height}` });
+    host.prepend(svg);
+
+    for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+      svgEl('line', { class: 'swt-grid', x1: sx(v), x2: sx(v), y1: fy0, y2: fy1 }, svg);
+      svgEl('line', { class: 'swt-grid', x1: fx0, x2: fx1, y1: sy(v), y2: sy(v) }, svg);
+      const tx = svgEl('text', { class: 'swt-tick', x: sx(v), y: fy1 + 15, 'text-anchor': 'middle' }, svg);
+      tx.textContent = v === 0 ? '0' : v === 1 ? '1' : String(v).replace(/^0/, '');
+      if (v !== 0.75) {
+        const ty = svgEl('text', { class: 'swt-tick', x: fx0 - 6, y: sy(v) + 4, 'text-anchor': 'end' }, svg);
+        ty.textContent = v === 0 ? '0' : v === 1 ? '1' : String(v).replace(/^0/, '');
+      }
+    }
+    svgEl('rect', { x: fx0, y: fy0, width: innerW, height: innerH, fill: 'none', class: 'swt-grid' }, svg);
+    svgEl('line', { class: 'swt-edge', x1: sx(1), x2: sx(1), y1: fy0, y2: fy1 }, svg);
+    svgEl('line', { class: 'swt-passline', x1: fx0, x2: fx1, y1: sy(payload.pass), y2: sy(payload.pass) }, svg);
+    const pt = svgEl('text', { class: 'swt-passtick', x: fx0 - 6, y: sy(payload.pass) + 4, 'text-anchor': 'end' }, svg);
+    pt.textContent = '.85';
+
+    const xt = svgEl('text', { class: 'swt-axis-title', x: fx0 + innerW / 2, y: height - 8, 'text-anchor': 'middle' }, svg);
+    xt.textContent = innerW < 320 ? 'Reference: test score' : 'Reference: score on the task’s own tests';
+    if (typeof xt.getComputedTextLength === 'function') {
+      if (xt.getComputedTextLength() > innerW - 4) {
+        xt.textContent = 'Reference: test score';
+      }
+      const halfXt = xt.getComputedTextLength() / 2;
+      const minX = halfXt + 2;
+      const maxX = width - halfXt - 2;
+      const clampedX = minX <= maxX ? Math.min(maxX, Math.max(minX, fx0 + innerW / 2)) : width / 2;
+      xt.setAttribute('x', String(clampedX));
+    }
+    const yt = svgEl('text', { class: 'swt-axis-title', 'text-anchor': 'middle', transform: `translate(11 ${fy0 + innerH / 2}) rotate(-90)` }, svg);
+    yt.textContent = 'Reference: mean judge score';
+
+    const pts = payload.points;
+    const spots = place(pts, sx, sy, { x0: fx0 + R + 1, x1: fx1 - R - 1, y0: R + 2, y1: fy1 - R - 1 }, payload.pass);
+    const marks: SVGCircleElement[] = pts.map((p, i) => {
+      const c = svgEl('circle', {
+        class: `swt-pt ${p.mean >= payload.pass ? 'swt-pt-hollow' : 'swt-pt-strong'}`,
+        cx: spots[i].x.toFixed(1),
+        cy: spots[i].y.toFixed(1),
+        r: R,
+        role: 'img',
+      }, svg);
+      c.dataset.cell = `${p.test >= 1 - 1e-9 ? 't' : 'f'}${p.mean >= payload.pass - 1e-9 ? 'j' : 'n'}`;
+      c.setAttribute('aria-label', `${p.task}: test ${fmt(p.test)}, judge ${fmt(p.a)} and ${fmt(p.b)}, mean ${fmtMean(p.mean)}`);
+      return c;
+    });
+
+    syncMatrix(host, fy0, innerH);
+
+    const tooltip = createTooltip(host);
+    const wired = wireMarks(
+      host,
+      svg,
+      marks,
+      (i) => {
+        const p = pts[i];
+        const lines = [
+          `Test score: ${fmt(p.test)}`,
+          `Judge passes: ${fmt(p.a)} and ${fmt(p.b)}, mean ${fmtMean(p.mean)}`,
+        ];
+        if (p.best !== null) lines.push(`Leaderboard best: ${fmt(p.best)} (${modelList(p.models)})`);
+        return { content: { title: p.task, lines }, x: spots[i].x, y: spots[i].y };
+      },
+      tooltip,
+      state.focus,
+    );
+    state.dispose = () => {
+      state.focus = wired.current();
+      wired.dispose();
+    };
+  }
+
+  // Matrix cells: highlight their points in the scatter and list their tasks.
+  const CELL_LIST_LIMIT = 10;
+  for (const wrap of document.querySelectorAll<HTMLElement>('[data-swt-matrix]')) {
+    const cells = JSON.parse(wrap.dataset.swtMatrix ?? '{}') as Record<string, { name: string; tasks: string[] }>;
+    const plot = wrap.closest('figure')?.querySelector<HTMLElement>('[data-swt-refs]');
+    const tip = createTooltip(wrap);
+    let pinned: HTMLElement | null = null;
+    const clear = () => {
+      tip.hide();
+      plot?.querySelector('svg')?.classList.remove('swt-dimmed');
+      plot?.querySelectorAll('.swt-pt.swt-hl').forEach((c) => c.classList.remove('swt-hl'));
+      wrap.querySelectorAll('.swt-cell.swt-active').forEach((c) => c.classList.remove('swt-active'));
+    };
+    const show = (td: HTMLElement) => {
+      clear();
+      const key = td.dataset.cell as string;
+      const info = cells[key];
+      td.classList.add('swt-active');
+      plot?.querySelector('svg')?.classList.add('swt-dimmed');
+      plot?.querySelectorAll<SVGCircleElement>(`.swt-pt[data-cell="${key}"]`).forEach((c) => c.classList.add('swt-hl'));
+      const shown = info.tasks.slice(0, CELL_LIST_LIMIT);
+      const more = info.tasks.length - shown.length;
+      const wr = wrap.getBoundingClientRect(), r = td.getBoundingClientRect();
+      tip.show(
+        { title: `${info.name}: ${info.tasks.length}`, lines: shown, note: more > 0 ? `and ${more} more` : undefined },
+        r.left - wr.left + r.width / 2,
+        r.top - wr.top,
+      );
+      // Sit below the table so the list never covers the cells.
+      const el = wrap.querySelector<HTMLElement>('.swt-tooltip');
+      const table = wrap.querySelector('table');
+      if (el && table) el.style.top = `${Math.round(table.getBoundingClientRect().bottom - wr.top + 6)}px`;
+    };
+    for (const td of wrap.querySelectorAll<HTMLElement>('.swt-cell')) {
+      td.addEventListener('pointerenter', (e) => {
+        if ((e as PointerEvent).pointerType === 'mouse' && pinned === null) show(td);
+      });
+      td.addEventListener('pointerleave', (e) => {
+        if ((e as PointerEvent).pointerType === 'mouse' && pinned === null) clear();
+      });
+      td.addEventListener('focus', () => {
+        if (pinned !== td) pinned = null;
+        show(td);
+      });
+      td.addEventListener('blur', () => {
+        // A click on a plot point won't bubble to the document.
+        if (pinned === td) pinned = null;
+        clear();
+      });
+      td.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (pinned === td) {
+          pinned = null;
+          clear();
+          return;
+        }
+        pinned = td;
+        td.focus({ preventScroll: true });
+        show(td);
+      });
+      td.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          pinned = null;
+          clear();
+          td.blur();
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          td.click();
+        }
+      });
+    }
+    document.addEventListener('click', () => {
+      if (pinned !== null) {
+        pinned = null;
+        clear();
+      }
+    });
+  }
+
+  for (const host of document.querySelectorAll<HTMLElement>('[data-swt-refs]')) {
+    const payload = JSON.parse(host.dataset.swtRefs ?? '{}') as Payload;
+    const state: { focus: number; dispose?: () => void } = { focus: 0 };
+    let lastWidth = 0;
+    const draw = () => {
+      if (host.clientWidth === lastWidth) return;
+      lastWidth = host.clientWidth;
+      render(host, payload, state);
+    };
+    new ResizeObserver(draw).observe(host);
+    draw();
+  }
+</script>

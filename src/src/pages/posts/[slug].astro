@@ -1,5 +1,10 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCitation from '../../components/PostCitation.astro';
+import PostToc from '../../components/PostToc.astro';
+import SectionLinks from '../../components/SectionLinks.astro';
+import { citationKeys } from '../../data/citations';
+import { sectionNavSlugs } from '../../data/section-nav';
 import { getEntry } from 'astro:content';
 import { getVisibleBlogPosts } from '../../lib/posts';
 
@@ -17,8 +22,11 @@ if (!entry || (!import.meta.env.DEV && entry.data.draft)) {
   throw new Error(`Unable to locate post for slug: ${slug}`);
 }
 
-const { Content } = await entry.render();
+const { Content, headings } = await entry.render();
 const { data } = entry;
+const citationKey = citationKeys[entry.slug];
+const hasSectionNav = sectionNavSlugs.has(entry.slug);
+const Body = hasSectionNav ? SectionLinks : Fragment;
 const fileSlug = entry.id.replace(/\.mdx?$/i, '');
 const canEdit = import.meta.env.DEV && !process.env.TAILSCALE_PREVIEW_ORIGIN;
 ---
@@ -54,7 +62,13 @@ const canEdit = import.meta.env.DEV && !process.env.TAILSCALE_PREVIEW_ORIGIN;
         })}</p>
       )}
     </header>
-    <Content />
+    {hasSectionNav && <PostToc headings={headings} source={entry.body} />}
+    <Body>
+      <Content />
+      {citationKey && (
+        <PostCitation citationKey={citationKey} title={data.title} pubDate={data.pubDate} slug={entry.slug} />
+      )}
+    </Body>
   </article>
   <script>
     const resetTimers = new WeakMap<HTMLButtonElement, number>();

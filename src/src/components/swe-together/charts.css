@@ -1,0 +1,639 @@
+.swt-figure {
+  /* Brand red from the site's --accent, a lighter tint of it, and a neutral; all follow the site's dark mode. */
+  --swt-strong: var(--accent);
+  --swt-soft: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  --swt-neutral: color-mix(in srgb, var(--text-muted) 75%, var(--bg));
+  margin: 2.25rem 0;
+}
+
+.swt-figure .swt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.prose .swt-legend li {
+  margin: 0;
+}
+
+.swt-swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.4rem;
+  border-radius: 2px;
+  vertical-align: -0.05rem;
+}
+
+.swt-swatch-dot {
+  border-radius: 50%;
+}
+
+.swt-swatch-zero {
+  background: var(--swt-neutral);
+}
+
+.swt-swatch-strong {
+  background: var(--swt-strong);
+}
+
+.swt-swatch-outline {
+  background: var(--swt-soft);
+  box-shadow: inset 0 0 0 1.5px var(--swt-strong);
+}
+
+.swt-swatch-hollow {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
+}
+
+.swt-swatch-dash {
+  width: 1.1rem;
+  height: 0;
+  border-radius: 0;
+  border-top: 1.5px dashed var(--text);
+  vertical-align: 0.2rem;
+}
+
+.swt-plot {
+  position: relative;
+  width: 100%;
+  min-height: 12rem;
+}
+
+.swt-plot svg {
+  display: block;
+  overflow: visible;
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.swt-plot svg:focus {
+  outline: none;
+}
+
+.swt-tick {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
+.swt-axis-title {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
+.swt-count {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.swt-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.swt-baseline {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.swt-passline {
+  stroke: var(--text);
+  stroke-width: 1.25;
+  stroke-dasharray: 5 4;
+  opacity: 0.7;
+}
+
+.swt-passtick {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.swt-mark {
+  cursor: pointer;
+  outline: none;
+}
+
+.swt-mark .swt-hit {
+  fill: transparent;
+}
+
+.swt-mark:focus-visible .swt-focus,
+.swt-mark.swt-active .swt-focus {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.swt-bar-zero {
+  fill: var(--swt-neutral);
+}
+
+.swt-bar-strong {
+  fill: var(--swt-strong);
+}
+
+.swt-bar-outline {
+  fill: var(--swt-soft);
+  stroke: var(--swt-strong);
+  stroke-width: 1.5;
+}
+
+.swt-pt {
+  cursor: pointer;
+  outline: none;
+}
+
+/* Below the pass line: solid brand red with a thin surface ring. */
+.swt-pt-strong {
+  fill: var(--swt-strong);
+  stroke: var(--bg);
+  stroke-width: 1.25;
+}
+
+/* At or above the pass line: hollow, in the theme's muted text colour. */
+.swt-pt-hollow {
+  fill: var(--bg);
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+}
+
+.swt-pt:focus-visible,
+.swt-pt.swt-active {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.swt-break {
+  stroke: var(--bg);
+  stroke-width: 3;
+  fill: none;
+}
+
+.swt-tooltip {
+  position: absolute;
+  z-index: 5;
+  max-width: min(20rem, 100%);
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card-bg);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  color: var(--text);
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.swt-tooltip[hidden] {
+  display: none;
+}
+
+.swt-tt-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.swt-tt-line {
+  overflow-wrap: anywhere;
+}
+
+.swt-tt-sub {
+  margin-top: 0.3rem;
+  color: var(--text-muted);
+}
+
+.prose .swt-caption {
+  margin: 0.75rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.swt-details {
+  margin-top: 0.75rem;
+}
+
+.swt-details summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 0.78rem;
+}
+
+.swt-scroll {
+  max-height: var(--swt-max-height, 24rem);
+  margin: 1.25rem 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  scrollbar-width: thin;
+  scrollbar-color: var(--code-scrollbar) transparent;
+}
+
+.swt-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.swt-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.swt-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--code-scrollbar);
+  border-radius: 999px;
+}
+
+.swt-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--code-scrollbar-hover);
+}
+
+.swt-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.swt-details .swt-scroll {
+  margin-top: 0.5rem;
+}
+
+.prose .swt-scroll .code-block {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.prose .swt-scroll pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  min-width: max-content;
+}
+
+/* Long task identifiers and paths must fit the prose column on phones. */
+.prose:has(.swt-figure) :is(p, li) > code {
+  overflow-wrap: anywhere;
+}
+
+.prose .swt-scroll > p,
+.prose .swt-details > p {
+  margin: 0.75rem;
+  font-size: 0.95rem;
+}
+
+.swt-scroll table,
+.swt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.swt-scroll th,
+.swt-scroll td {
+  padding: 0.35rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.swt-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card-bg);
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.swt-scroll td.swt-num,
+.swt-scroll th.swt-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.swt-scroll td code {
+  white-space: nowrap;
+}
+
+/* A wide last column keeps long notes from stretching rows on phones. */
+.swt-scroll.swt-notes-col td:last-child {
+  min-width: 16rem;
+}
+
+.swt-scroll.swt-missing-info td:nth-child(2) {
+  min-width: 13rem;
+}
+
+.swt-scroll.swt-missing-info td:nth-child(3) {
+  min-width: 9rem;
+}
+
+.swt-scroll td.swt-task {
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+
+/* Wide display equations scroll inside their own box on narrow screens. */
+.prose .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 0.25rem;
+}
+
+.swt-annot {
+  fill: var(--text);
+  font-size: 12px;
+}
+
+.swt-bracket {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+
+.swt-count-pct {
+  font-weight: 400;
+  fill: var(--text-muted);
+}
+
+.swt-count.swt-count-pct {
+  font-size: 11px;
+}
+
+/* Reference scatter with its confusion matrix beside it; stacked on narrow screens. */
+.swt-refs-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 60fr) minmax(0, 40fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (max-width: 640px) {
+  .swt-refs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .swt-matrix-wrap {
+    padding-top: 0 !important;
+  }
+
+  .swt-matrix .swt-cell {
+    height: auto;
+    padding: 0.6rem 0.2rem;
+  }
+}
+
+.swt-matrix-wrap {
+  position: relative;
+}
+
+.swt-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.swt-matrix {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 4px;
+  table-layout: fixed;
+  margin: 0;
+}
+
+.swt-matrix caption {
+  caption-side: top;
+  text-align: left;
+  color: var(--text-muted);
+  font-size: 12px;
+  padding: 0 0 0.35rem 4px;
+}
+
+.swt-matrix th,
+.swt-matrix .swt-total {
+  font-weight: 400;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+  padding: 0.15rem 0.2rem;
+  line-height: 1.25;
+  border: 0;
+  background: none;
+}
+
+.swt-matrix tbody th {
+  text-align: right;
+  width: 24%;
+}
+
+.swt-matrix tr > :last-child {
+  width: 12%;
+}
+
+.swt-matrix td {
+  border: 0;
+}
+
+.swt-matrix .swt-cell {
+  height: var(--swt-cell-h, auto);
+  background: color-mix(in srgb, var(--accent) var(--swt-cell), var(--bg));
+  color: var(--text);
+  text-align: center;
+  vertical-align: middle;
+  padding: 0.55rem 0.2rem;
+  border-radius: 3px;
+  cursor: pointer;
+  outline: none;
+}
+
+.swt-matrix .swt-cell:focus-visible,
+.swt-matrix .swt-cell.swt-active {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+.swt-cell-name {
+  display: block;
+  font-size: 12px;
+}
+
+.swt-cell-n {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.swt-cell-pct {
+  display: block;
+  font-size: 12px;
+}
+
+.swt-edge {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.6;
+}
+
+.swt-dimmed .swt-pt:not(.swt-hl) {
+  opacity: 0.15;
+}
+
+.swt-dimmed .swt-pt.swt-hl {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+/* Tables inside footnotes scroll sideways rather than wrapping each score. */
+.footnotes .swt-scroll th,
+.footnotes .swt-scroll td {
+  white-space: nowrap;
+}
+
+/* Agent trajectories: one row per step, labelled by who acted. */
+.swt-traj {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 1rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.swt-traj .swt-step {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 0 1rem;
+  margin: 0;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.swt-traj .swt-step:first-child {
+  border-top: 0;
+}
+
+.swt-step-label {
+  padding-top: 0.15rem;
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Agent messages read as the post's quoted prose: accent bar, faint tint. */
+.swt-traj .swt-step.swt-step-agent {
+  margin: 0.4rem 0;
+  padding: 0.65rem 0.85rem;
+  border-top: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+  background: var(--prompt-bg);
+}
+
+.swt-traj .swt-step-agent + .swt-step {
+  border-top: 0;
+}
+
+.swt-step-agent .swt-step-label {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.swt-step-agent .swt-step-body {
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.swt-step-user .swt-step-label {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.swt-step-body > :first-child { margin-top: 0; }
+.swt-step-body > :last-child { margin-bottom: 0; }
+.swt-step-body p { margin: 0 0 0.5rem; }
+.swt-step-body ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }
+
+.swt-step-tool {
+  margin-right: 0.5rem;
+}
+
+.prose .swt-traj code.swt-step-args,
+.swt-step-result {
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prose .swt-traj code.swt-step-args {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+/* A result sits under its call: no rule between them, indented and quieter. */
+.swt-traj .swt-step.swt-step-result {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.swt-traj .swt-step.swt-step-result .swt-step-body {
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--border);
+}
+
+.swt-step-result {
+  color: var(--text-muted);
+}
+
+.swt-traj .swt-step-gap {
+  display: block;
+  padding: 0.35rem 0;
+  text-align: center;
+  font-family: 'Overpass Mono', 'Courier New', monospace;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .swt-traj {
+    padding: 0.25rem 0.75rem;
+  }
+
+  .swt-traj .swt-step {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .swt-step-label {
+    padding: 0 0 0.15rem;
+  }
+}
+
+/* Appendix entries: a small link back to where each is first cited. */
+.prose .appendix-backref {
+  margin-left: 0.25rem;
+  text-decoration: none;
+}

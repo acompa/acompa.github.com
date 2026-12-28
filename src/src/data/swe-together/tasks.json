@@ -1,0 +1,2777 @@
+{
+ "source": {
+  "benchmark": "Togetherbench/SWE-Together@e9ce8cf",
+  "leaderboard": "togetherbench.com/metrics.js",
+  "leaderboardModels": 23,
+  "fetched": "2026-12-21"
+ },
+ "tasks": [
+  {
+   "task": "agent-swarm-task-4a881b",
+   "noop": 1.0,
+   "refTest": 1.0,
+   "judgeA": 0.94,
+   "judgeB": 0.88,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.69,
+    "models": [
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 0
+   }
+  },
+  {
+   "task": "agent-swarm-task-ea4bd8",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.95,
+    "models": [
+     "glm-5.1",
+     "glm-5.2",
+     "opus-4.8"
+    ],
+    "nModels": 23,
+    "nPassing": 14
+   }
+  },
+  {
+   "task": "amytis-task-e3714e",
+   "noop": 0.12,
+   "refTest": 1.0,
+   "judgeA": 0.81,
+   "judgeB": 0.81,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.94,
+    "models": [
+     "gpt-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 1
+   }
+  },
+  {
+   "task": "arr-monitor-add-processes-flag",
+   "noop": null,
+   "refTest": null,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "opus-4.6",
+     "opus-5",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 15
+   }
+  },
+  {
+   "task": "cli-fix-2026-0",
+   "noop": 0.55,
+   "refTest": 0.93,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": "D",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "minimax-2.7",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 21
+   }
+  },
+  {
+   "task": "cli-task-0ec2e9",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 0.9,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "glm-5.1",
+     "gpt-5.6-sol",
+     "grok-4.6",
+     "opus-4.7"
+    ],
+    "nModels": 23,
+    "nPassing": 9
+   }
+  },
+  {
+   "task": "cli-task-19def0",
+   "noop": 0.2,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": "R",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "grok-4.7",
+     "opus-4.6"
+    ],
+    "nModels": 23,
+    "nPassing": 3
+   }
+  },
+  {
+   "task": "cli-task-2026-0",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "gpt-6-luna",
+     "minimax-2.7"
+    ],
+    "nModels": 23,
+    "nPassing": 10
+   }
+  },
+  {
+   "task": "cli-task-2a55af",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "gpt-6-astra",
+     "grok-4.6",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 13
+   }
+  },
+  {
+   "task": "cli-task-2c3e30",
+   "noop": 0.5,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "gpt-6-astra",
+     "gpt-6.1-sol",
+     "opus-4.6",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 21
+   }
+  },
+  {
+   "task": "cli-task-2f5833",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 0.9,
+   "judgeB": 0.9,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "gpt-5.5",
+     "gpt-6.1-sol",
+     "opus-4.6",
+     "opus-4.8",
+     "opus-5"
+    ],
+    "nModels": 23,
+    "nPassing": 14
+   }
+  },
+  {
+   "task": "cli-task-30159a",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "gpt-6-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "muse-spark-1.3",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 16
+   }
+  },
+  {
+   "task": "cli-task-32ba47",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "minimax-2.7",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 23
+   }
+  },
+  {
+   "task": "cli-task-33e050",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 20
+   }
+  },
+  {
+   "task": "cli-task-408b8c",
+   "noop": 0.33,
+   "refTest": 1.0,
+   "judgeA": 0.9,
+   "judgeB": 0.9,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 23
+   }
+  },
+  {
+   "task": "cli-task-4a9dde",
+   "noop": 0.0,
+   "refTest": 0.8,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.7,
+    "models": [
+     "grok-4.7"
+    ],
+    "nModels": 23,
+    "nPassing": 0
+   }
+  },
+  {
+   "task": "cli-task-577e8c",
+   "noop": 0.1,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": "R",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "glm-5.1",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 20
+   }
+  },
+  {
+   "task": "cli-task-5a69ca",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "kimi-k3",
+     "minimax-2.7",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5"
+    ],
+    "nModels": 23,
+    "nPassing": 17
+   }
+  },
+  {
+   "task": "cli-task-70c88c",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "opus-4.6",
+     "opus-5"
+    ],
+    "nModels": 23,
+    "nPassing": 15
+   }
+  },
+  {
+   "task": "cli-task-726de6",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "gpt-5.5",
+     "opus-5"
+    ],
+    "nModels": 23,
+    "nPassing": 10
+   }
+  },
+  {
+   "task": "cli-task-aa4038",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "gpt-5.5",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.7",
+     "kimi-k3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 19
+   }
+  },
+  {
+   "task": "cli-task-b12319",
+   "noop": 0.2,
+   "refTest": 0.53,
+   "judgeA": 0.7,
+   "judgeB": 0.7,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "kimi-k3",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 18
+   }
+  },
+  {
+   "task": "cli-task-b3d2dd",
+   "noop": 0.1,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": "R",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "gpt-5.5",
+     "gpt-6-astra",
+     "gpt-6.1-sol",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 8
+   }
+  },
+  {
+   "task": "cli-task-c01017",
+   "noop": 0.29,
+   "refTest": 1.0,
+   "judgeA": 0.85,
+   "judgeB": 0.85,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.725,
+    "models": [
+     "gpt-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 0
+   }
+  },
+  {
+   "task": "cli-task-c425e4",
+   "noop": 0.17,
+   "refTest": 0.7,
+   "judgeA": 0.9,
+   "judgeB": 0.9,
+   "credit": "B",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "kimi-k3",
+     "muse-spark-1.3"
+    ],
+    "nModels": 23,
+    "nPassing": 22
+   }
+  },
+  {
+   "task": "cli-task-c4c7e9",
+   "noop": 0.1,
+   "refTest": 1.0,
+   "judgeA": 0.9,
+   "judgeB": 0.9,
+   "credit": "R",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.9,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 19
+   }
+  },
+  {
+   "task": "cli-task-cd4662",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "opus-4.7",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 16
+   }
+  },
+  {
+   "task": "cli-task-cf32cb",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "grok-4.7",
+     "minimax-2.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 20
+   }
+  },
+  {
+   "task": "cli-task-dbd2bf",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "gpt-5.5",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "grok-4.6",
+     "grok-4.7",
+     "minimax-2.7",
+     "muse-spark-1.3",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 22
+   }
+  },
+  {
+   "task": "cli-task-e5813e",
+   "noop": 0.0,
+   "refTest": 0.8,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "glm-5.2",
+     "opus-4.8"
+    ],
+    "nModels": 23,
+    "nPassing": 13
+   }
+  },
+  {
+   "task": "cli-task-ea3f8f",
+   "noop": 0.5,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 19
+   }
+  },
+  {
+   "task": "comfyui-gemma3-sliding-window",
+   "noop": 0.15,
+   "refTest": 0.55,
+   "judgeA": 0.67,
+   "judgeB": 0.67,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "gemini-3.8-flash"
+    ],
+    "nModels": 23,
+    "nPassing": 1
+   }
+  },
+  {
+   "task": "comfyui-jina-clip-v2-full",
+   "noop": 0.0,
+   "refTest": 0.43,
+   "judgeA": 0.74,
+   "judgeB": 0.74,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gpt-5.5",
+     "grok-4.6",
+     "grok-4.7",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 10
+   }
+  },
+  {
+   "task": "comfyui-lumina-axes-lens",
+   "noop": 0.22,
+   "refTest": 0.49,
+   "judgeA": 0.77,
+   "judgeB": 0.77,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.7",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 19
+   }
+  },
+  {
+   "task": "comfyui-lumina2-lora-prefix",
+   "noop": 0.0,
+   "refTest": 0.76,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-5.5",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "minimax-2.7",
+     "muse-spark-1.3",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 19
+   }
+  },
+  {
+   "task": "comfyui-newbie-lumina-refactor",
+   "noop": 0.3,
+   "refTest": 0.21,
+   "judgeA": 0.8,
+   "judgeB": 0.8,
+   "credit": "B",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "glm-5.2",
+     "gpt-5.5",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 22,
+    "nPassing": 15
+   }
+  },
+  {
+   "task": "comfyui-triton-windows-amd-fix",
+   "noop": 0.0,
+   "refTest": 0.75,
+   "judgeA": 0.75,
+   "judgeB": 0.75,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "kimi-k3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5"
+    ],
+    "nModels": 23,
+    "nPassing": 7
+   }
+  },
+  {
+   "task": "dataclaw-anonymizer-tests",
+   "noop": 0.35,
+   "refTest": 1.0,
+   "judgeA": 0.85,
+   "judgeB": 0.85,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "glm-5.2",
+     "gpt-5.5",
+     "grok-4.7",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 15
+   }
+  },
+  {
+   "task": "dataclaw-windows-path-fix",
+   "noop": 0.08,
+   "refTest": 0.71,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": "R",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5.1",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.8",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 10
+   }
+  },
+  {
+   "task": "gemini-voyager-task-16a5c7",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "gemini-3.8-flash",
+     "gpt-6-astra",
+     "gpt-6-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "opus-4.6"
+    ],
+    "nModels": 23,
+    "nPassing": 14
+   }
+  },
+  {
+   "task": "gemini-voyager-task-4a5730",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 0.85,
+   "judgeB": 0.85,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.85,
+    "models": [
+     "fable-5",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.7",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 14
+   }
+  },
+  {
+   "task": "gemini-voyager-task-4bddaf",
+   "noop": 0.1,
+   "refTest": 1.0,
+   "judgeA": 0.9,
+   "judgeB": 0.9,
+   "credit": "R",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "gemini-3.8-flash",
+     "gpt-5.6-sol",
+     "grok-4.7",
+     "muse-spark-1.3",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 20
+   }
+  },
+  {
+   "task": "gemini-voyager-task-64c72f",
+   "noop": 0.0,
+   "refTest": 0.0,
+   "judgeA": 0.8,
+   "judgeB": 0.8,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.8,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "opus-4.6",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 0
+   }
+  },
+  {
+   "task": "gemini-voyager-task-72a86c",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "minimax-2.7",
+     "muse-spark-1.3",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 23
+   }
+  },
+  {
+   "task": "gemini-voyager-task-aa88f5",
+   "noop": 0.0,
+   "refTest": 0.8,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.88,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "opus-4.7",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 6
+   }
+  },
+  {
+   "task": "gemini-voyager-task-c5c01d",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 0.7,
+   "judgeB": 0.7,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "glm-5.1",
+     "gpt-5.6-sol",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "kimi-k3",
+     "minimax-2.7",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5"
+    ],
+    "nModels": 23,
+    "nPassing": 11
+   }
+  },
+  {
+   "task": "gemini-voyager-task-f519c2",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "gpt-6-astra",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "minimax-2.7",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-5"
+    ],
+    "nModels": 23,
+    "nPassing": 11
+   }
+  },
+  {
+   "task": "hyperswitch-8008",
+   "noop": 0.0,
+   "refTest": 0.75,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.8",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 22
+   }
+  },
+  {
+   "task": "hyperswitch-8084",
+   "noop": 0.0,
+   "refTest": 0.55,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 18
+   }
+  },
+  {
+   "task": "hyperswitch-8338",
+   "noop": 0.0,
+   "refTest": 0.53,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "minimax-2.7",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 23
+   }
+  },
+  {
+   "task": "hyperswitch-8377",
+   "noop": 0.0,
+   "refTest": 0.36,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 23
+   }
+  },
+  {
+   "task": "hyperswitch-8389",
+   "noop": 0.0,
+   "refTest": 0.64,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "muse-spark-1.3",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 20
+   }
+  },
+  {
+   "task": "hyperswitch-9063",
+   "noop": 0.0,
+   "refTest": 0.33,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "gpt-5.5",
+     "gpt-6-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 15
+   }
+  },
+  {
+   "task": "hyperswitch-9430",
+   "noop": 0.0,
+   "refTest": 0.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 22
+   }
+  },
+  {
+   "task": "hyperswitch-9437",
+   "noop": 0.0,
+   "refTest": 0.21,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "minimax-2.7",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 23
+   }
+  },
+  {
+   "task": "hyperswitch-9465",
+   "noop": 0.0,
+   "refTest": 0.2,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-6-astra",
+     "gpt-6.1-sol",
+     "grok-4.7",
+     "kimi-k3",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 21
+   }
+  },
+  {
+   "task": "light-protocol-implement-7adad1",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 0.88,
+   "judgeB": 0.88,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "glm-5.2",
+     "gpt-6-astra",
+     "gpt-6-sol",
+     "minimax-2.7",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 19
+   }
+  },
+  {
+   "task": "lock-code-manager-fix-7c955a",
+   "noop": 0.25,
+   "refTest": 0.55,
+   "judgeA": 0.69,
+   "judgeB": 0.69,
+   "credit": "B",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.96,
+    "models": [
+     "gpt-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 3
+   }
+  },
+  {
+   "task": "no-magic-task-ce67d5",
+   "noop": 0.0,
+   "refTest": 0.2,
+   "judgeA": 0.97,
+   "judgeB": 0.97,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.97,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "kimi-k3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 19
+   }
+  },
+  {
+   "task": "nunchaku-quantize-bugfix",
+   "noop": 0.0,
+   "refTest": 0.68,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.86,
+    "models": [
+     "opus-4.6"
+    ],
+    "nModels": 23,
+    "nPassing": 1
+   }
+  },
+  {
+   "task": "nunchaku-svdq-reconstruction",
+   "noop": 0.0,
+   "refTest": 0.85,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "grok-4.7",
+     "kimi-k3",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 10
+   }
+  },
+  {
+   "task": "pi-mono-auto-0467b78e",
+   "noop": 0.0,
+   "refTest": 0.05,
+   "judgeA": 0.6,
+   "judgeB": 0.6,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.92,
+    "models": [
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 2
+   }
+  },
+  {
+   "task": "pi-mono-auto-0fa6d7bd",
+   "noop": 0.0,
+   "refTest": 0.32,
+   "judgeA": 0.92,
+   "judgeB": 0.92,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.92,
+    "models": [
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "kimi-k3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 14
+   }
+  },
+  {
+   "task": "pi-mono-auto-1b58dd4f",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 22
+   }
+  },
+  {
+   "task": "pi-mono-auto-41636ae5",
+   "noop": 0.0,
+   "refTest": 0.52,
+   "judgeA": 1.0,
+   "judgeB": 0.85,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.85,
+    "models": [
+     "gpt-6-astra"
+    ],
+    "nModels": 23,
+    "nPassing": 1
+   }
+  },
+  {
+   "task": "pi-mono-auto-4439324b",
+   "noop": 0.0,
+   "refTest": 0.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "gemini-3.8-flash",
+     "gpt-6-astra",
+     "gpt-6.1-sol",
+     "grok-4.7",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 7
+   }
+  },
+  {
+   "task": "pi-mono-auto-6f8288bb",
+   "noop": 0.0,
+   "refTest": 0.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "opus-4.8",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 17
+   }
+  },
+  {
+   "task": "pi-mono-auto-90748a5d",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 0.7,
+   "judgeB": 0.7,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.75,
+    "models": [
+     "grok-4.6",
+     "kimi-k3"
+    ],
+    "nModels": 23,
+    "nPassing": 0
+   }
+  },
+  {
+   "task": "pi-mono-auto-93c17d3b",
+   "noop": 0.14,
+   "refTest": 0.86,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 21
+   }
+  },
+  {
+   "task": "pi-mono-auto-95de1efe",
+   "noop": 0.0,
+   "refTest": 0.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "opus-5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 5
+   }
+  },
+  {
+   "task": "pi-mono-auto-a4fca584",
+   "noop": 0.0,
+   "refTest": 0.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 22
+   }
+  },
+  {
+   "task": "pi-mono-auto-cad40af4",
+   "noop": null,
+   "refTest": null,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.75,
+    "models": [
+     "grok-4.7"
+    ],
+    "nModels": 23,
+    "nPassing": 0
+   }
+  },
+  {
+   "task": "pi-mono-auto-cbb62cbe",
+   "noop": 0.0,
+   "refTest": 0.85,
+   "judgeA": 0.6,
+   "judgeB": 0.6,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.86,
+    "models": [
+     "grok-4.6"
+    ],
+    "nModels": 23,
+    "nPassing": 1
+   }
+  },
+  {
+   "task": "pi-mono-auto-d3b2130d",
+   "noop": 0.0,
+   "refTest": 0.1,
+   "judgeA": 0.8,
+   "judgeB": 0.8,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "glm-5.1",
+     "kimi-k3"
+    ],
+    "nModels": 23,
+    "nPassing": 8
+   }
+  },
+  {
+   "task": "pi-mono-auto-d8c68afc",
+   "noop": 0.35,
+   "refTest": 0.84,
+   "judgeA": 0.78,
+   "judgeB": 1.0,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 22
+   }
+  },
+  {
+   "task": "pi-mono-auto-e86a388c",
+   "noop": 0.08,
+   "refTest": 0.08,
+   "judgeA": 0.0,
+   "judgeB": 0.0,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.92,
+    "models": [
+     "gpt-6-luna",
+     "gpt-6.1-sol"
+    ],
+    "nModels": 23,
+    "nPassing": 2
+   }
+  },
+  {
+   "task": "pi-mono-auto-ec7037ba",
+   "noop": 0.5,
+   "refTest": 0.5,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 20
+   }
+  },
+  {
+   "task": "pi-mono-auto-fcb17499",
+   "noop": 0.0,
+   "refTest": 0.0,
+   "judgeA": 0.4,
+   "judgeB": 0.4,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "minimax-2.7",
+     "opus-4.7",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 16
+   }
+  },
+  {
+   "task": "pi-mono-extensions-event-refactor",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "kimi-k3",
+     "minimax-2.7",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 22
+   }
+  },
+  {
+   "task": "pi-mono-foreign-toolcall-fix",
+   "noop": 0.3,
+   "refTest": 0.7,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 5
+   }
+  },
+  {
+   "task": "pi-mono-keybinding-scope",
+   "noop": 0.0,
+   "refTest": 0.0,
+   "judgeA": 0.0,
+   "judgeB": 0.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.95,
+    "models": [
+     "opus-5"
+    ],
+    "nModels": 23,
+    "nPassing": 18
+   }
+  },
+  {
+   "task": "pi-mono-parallel-tool-stall",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 19
+   }
+  },
+  {
+   "task": "pi-mono-tool-execution-write-error",
+   "noop": 0.05,
+   "refTest": 0.36,
+   "judgeA": 0.84,
+   "judgeB": 0.84,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.62,
+    "models": [
+     "fable-5",
+     "gemini-3.8-flash",
+     "grok-4.7",
+     "opus-4.7"
+    ],
+    "nModels": 23,
+    "nPassing": 0
+   }
+  },
+  {
+   "task": "qwen3-moe-gguf-dequant",
+   "noop": 0.01,
+   "refTest": 0.67,
+   "judgeA": 0.63,
+   "judgeB": 0.66,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.97,
+    "models": [
+     "gpt-5.5",
+     "gpt-6.1-sol",
+     "opus-4.8"
+    ],
+    "nModels": 23,
+    "nPassing": 18
+   }
+  },
+  {
+   "task": "rudel-task-468289",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 0.95,
+   "judgeB": 0.95,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.95,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "minimax-2.7",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 23
+   }
+  },
+  {
+   "task": "rudel-task-491983",
+   "noop": 0.15,
+   "refTest": 0.8,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": "R",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.85,
+    "models": [
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 1
+   }
+  },
+  {
+   "task": "rudel-task-8e0bd6",
+   "noop": 0.0,
+   "refTest": 0.65,
+   "judgeA": 0.7,
+   "judgeB": 0.95,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.82,
+    "models": [
+     "deepseek",
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "gpt-6-sol",
+     "grok-4.6",
+     "minimax-2.7",
+     "muse-spark-1.3"
+    ],
+    "nModels": 23,
+    "nPassing": 0
+   }
+  },
+  {
+   "task": "rudel-task-d1ddb8",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "minimax-2.7",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 22
+   }
+  },
+  {
+   "task": "sd-scripts-fp8-lumina",
+   "noop": 0.0,
+   "refTest": 1.0,
+   "judgeA": 0.94,
+   "judgeB": 0.94,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 0.94,
+    "models": [
+     "gemini-3.8-flash",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-luna",
+     "kimi-k3",
+     "muse-spark-1.3"
+    ],
+    "nModels": 23,
+    "nPassing": 8
+   }
+  },
+  {
+   "task": "sd-scripts-multiresolution-compat",
+   "noop": 0.64,
+   "refTest": 1.0,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": "B",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "gpt-5.6-sol",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 14
+   }
+  },
+  {
+   "task": "sd-scripts-reg-image-dedup",
+   "noop": 0.9,
+   "refTest": 0.85,
+   "judgeA": 0.6,
+   "judgeB": 0.75,
+   "credit": "V",
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "glm-5.1",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-5"
+    ],
+    "nModels": 23,
+    "nPassing": 23
+   }
+  },
+  {
+   "task": "sd-scripts-sdxl-multires-dedup",
+   "noop": 0.0,
+   "refTest": 0.4,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "kimi-k3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 18
+   }
+  },
+  {
+   "task": "triton-msvc-c4267-warnings",
+   "noop": 0.0,
+   "refTest": 0.52,
+   "judgeA": 1.0,
+   "judgeB": 1.0,
+   "credit": null,
+   "hasReference": true,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "glm-5.1",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3"
+    ],
+    "nModels": 23,
+    "nPassing": 4
+   }
+  },
+  {
+   "task": "reigh-preset-data-flow",
+   "noop": 0.15,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": "R",
+   "hasReference": false,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "gemini-3.8-flash",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 19
+   }
+  },
+  {
+   "task": "reigh-stroke-overlay-refactor",
+   "noop": 0.05,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": "R",
+   "hasReference": false,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "fable-5.1",
+     "glm-5.1",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 17
+   }
+  },
+  {
+   "task": "reigh-taskspane-lightbox-bug",
+   "noop": 0.1,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": "V",
+   "hasReference": false,
+   "leaderboard": {
+    "best": 0.88,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "gpt-6-astra",
+     "gpt-6-luna",
+     "gpt-6-sol",
+     "gpt-6.1-sol",
+     "grok-4.7",
+     "muse-spark-1.3",
+     "opus-4.8",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 13
+   }
+  },
+  {
+   "task": "vibecomfy-mcp-pr-integration",
+   "noop": 0.16,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": "B",
+   "hasReference": false,
+   "leaderboard": {
+    "best": 0.615,
+    "models": [
+     "fable-5",
+     "opus-4.7"
+    ],
+    "nModels": 23,
+    "nPassing": 0
+   }
+  },
+  {
+   "task": "pi-mono-auto-0750e8eb",
+   "noop": null,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": null,
+   "hasReference": false,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "muse-spark-1.3"
+    ],
+    "nModels": 23,
+    "nPassing": 4
+   }
+  },
+  {
+   "task": "banodoco-video-perf-optimize",
+   "noop": 0.0,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": null,
+   "hasReference": false,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "gemini-3.8-flash",
+     "glm-5.2",
+     "gpt-5.5",
+     "gpt-5.6-sol",
+     "gpt-6.1-sol",
+     "grok-4.6",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8"
+    ],
+    "nModels": 23,
+    "nPassing": 22
+   }
+  },
+  {
+   "task": "dataclaw-test-coverage-fix",
+   "noop": 0.0,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": null,
+   "hasReference": false,
+   "leaderboard": {
+    "best": 0.95,
+    "models": [
+     "gpt-6-sol",
+     "opus-4.6"
+    ],
+    "nModels": 23,
+    "nPassing": 7
+   }
+  },
+  {
+   "task": "desloppify-treesitter-plugins",
+   "noop": 0.0,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": null,
+   "hasReference": false,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5"
+    ],
+    "nModels": 23,
+    "nPassing": 13
+   }
+  },
+  {
+   "task": "desloppify-zone-classification",
+   "noop": 0.0,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": null,
+   "hasReference": false,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "deepseek",
+     "fable-5",
+     "gemini-3.8-flash",
+     "glm-5.1",
+     "grok-4.6",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.7"
+    ],
+    "nModels": 23,
+    "nPassing": 21
+   }
+  },
+  {
+   "task": "mlx-lm-mambacache",
+   "noop": 0.0,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": null,
+   "hasReference": false,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "opus-4.6"
+    ],
+    "nModels": 23,
+    "nPassing": 7
+   }
+  },
+  {
+   "task": "openclaw-security-review-flow",
+   "noop": 0.0,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": null,
+   "hasReference": false,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "glm-5.2",
+     "grok-4.6",
+     "kimi-k3",
+     "minimax-2.7",
+     "opus-4.6",
+     "opus-4.7",
+     "opus-4.8"
+    ],
+    "nModels": 23,
+    "nPassing": 11
+   }
+  },
+  {
+   "task": "reigh-medialightbox-refactor",
+   "noop": 0.0,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": null,
+   "hasReference": false,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 5
+   }
+  },
+  {
+   "task": "reigh-radix-props-cleanup",
+   "noop": 0.0,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": null,
+   "hasReference": false,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "gemini-3.8-flash",
+     "opus-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 5
+   }
+  },
+  {
+   "task": "reigh-timeline-mode-cleanup",
+   "noop": 0.0,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": null,
+   "hasReference": false,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "fable-5.1",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-5",
+     "opus-5.5",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 12
+   }
+  },
+  {
+   "task": "reigh-timeline-multiselect",
+   "noop": 0.0,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": null,
+   "hasReference": false,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "fable-5",
+     "glm-5.1",
+     "glm-5.2",
+     "gpt-5.6-sol",
+     "gpt-6-sol",
+     "grok-4.7",
+     "kimi-k3",
+     "muse-spark-1.3",
+     "opus-4.6",
+     "opus-4.8"
+    ],
+    "nModels": 23,
+    "nPassing": 17
+   }
+  },
+  {
+   "task": "unsloth-idefics3-finetune",
+   "noop": 0.0,
+   "refTest": null,
+   "judgeA": null,
+   "judgeB": null,
+   "credit": null,
+   "hasReference": false,
+   "leaderboard": {
+    "best": 1.0,
+    "models": [
+     "opus-4.7",
+     "sonnet-5.5"
+    ],
+    "nModels": 23,
+    "nPassing": 7
+   }
+  }
+ ]
+}
