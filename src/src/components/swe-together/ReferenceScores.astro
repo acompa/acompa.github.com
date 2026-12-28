@@ -326,7 +326,9 @@ const tableRows = [...plotted, ...noTest.map((t) => ({
         show(td);
       });
       td.addEventListener('blur', () => {
-        if (pinned !== td) clear();
+        // A click on a plot point won't bubble to the document.
+        if (pinned === td) pinned = null;
+        clear();
       });
       td.addEventListener('click', (e) => {
         e.stopPropagation();

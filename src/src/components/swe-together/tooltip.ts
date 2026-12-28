@@ -122,7 +122,8 @@ export function wireMarks(
       activate(i);
     });
     mark.addEventListener('blur', () => {
-      if (pinned !== i) clear();
+      if (pinned === i) pinned = null;
+      clear();
     });
   });
 
