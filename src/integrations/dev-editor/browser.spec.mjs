@@ -671,6 +671,56 @@ after(async () => {
   await site?.stop();
 });
 
+test('Tailscale previews open and switch drafts on a tablet without exposing editor writes', async (t) => {
+  const origin = 'https://studio.example.ts.net:8443';
+  const preview = await startSite({ 'first.md': 'First draft', 'second.mdx': COMPONENT }, { previewOrigin: origin });
+  t.after(preview.stop);
+  const page = await browser.newPage({ viewport: { width: 810, height: 1080 }, hasTouch: true, isMobile: true });
+  t.after(() => page.close());
+  // Stand in for Serve. Only the test browser sees HTTPS. Astro receives HTTP on loopback with the original Host.
+  const host = new URL(origin).host;
+  await page.routeWebSocket('**/*', () => {});
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    const response = await route.fetch({ url: preview.url + url.pathname + url.search, headers: { host } });
+    await route.fulfill({ response });
+  });
+  await page.goto(`${origin}/editor?slug=second`);
+  await page.getByText('Read-only').waitFor();
+  assert.equal(await page.locator('#save-btn, #new-post-btn, [contenteditable]').count(), 0);
+  const frame = page.frameLocator('iframe');
+  await frame.getByText('Below it').waitFor();
+  assert.equal(await frame.getByText('Edit draft →').count(), 0);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 810);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await page.getByLabel('Choose a post').selectOption('first');
+  await frame.getByText('First draft').waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('slug'), 'first');
+  await page.locator('#open').tap();
+  await page.waitForURL(`${origin}/posts/first/`);
+  assert.equal(await page.getByRole('link', { name: 'Previews' }).getAttribute('href'), '/editor?slug=first');
+  await page.getByRole('link', { name: 'Previews' }).tap();
+  await page.waitForURL(`${origin}/editor?slug=first`);
+  await frame.getByRole('link', { name: 'Posts', exact: true }).tap();
+  await page.waitForURL(`${origin}/posts`);
+  await page.getByRole('link', { name: 'second', exact: true }).tap();
+  await page.waitForURL(`${origin}/posts/second/`);
+  await page.getByText('Below it').waitFor();
+
+  const api = `${preview.url}/__editor/api`;
+  assert.equal((await page.request.get(`${api}/posts`, { headers: { host } })).status(), 404);
+  for (const [method, route] of [['POST', 'posts'], ['POST', 'upload'], ['PUT', 'posts/first'], ['DELETE', 'posts/first']]) {
+    const res = await page.request.fetch(`${api}/${route}`, { method, headers: { host, origin } });
+    assert.equal(res.status(), 403, `${method} ${route}`);
+  }
+  assert.equal((await page.request.get(`${preview.url}/__open-in-editor`, { headers: { host } })).status(), 403);
+  assert.equal((await page.request.get(preview.url, { headers: { host, origin: 'https://other.example' } })).status(), 403);
+  assert.equal((await page.request.get(preview.url, { headers: { host: 'other.example.ts.net:8443' } })).status(), 403);
+  assert.equal(preview.read('first.md'), 'First draft');
+});
+
 const withEditor = (file, options, run) => async () => {
   const editor = await EditorPage.open(browser, site, file, options);
   try {

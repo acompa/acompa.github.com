@@ -19,6 +19,22 @@ npm run dev
 
 Visit [http://localhost:4321](http://localhost:4321).
 
+### Read a post over Tailscale
+
+Connect both devices to the same tailnet. The host needs Tailscale Serve with HTTPS enabled and either the macOS Tailscale app or the `tailscale` CLI on its path. Only share with trusted devices. Anyone allowed to reach this port can see drafts, unlisted posts and the project source that Vite serves.
+
+From the checkout containing the post, run the following in `src`.
+
+```sh
+npm run dev:tailscale
+```
+
+Open the HTTPS address printed by Serve on the other device. Append `/editor` to pick a post or `/posts/<slug>/` to read it directly. The picker also accepts `/editor?slug=<slug>`. Select **Open** to read without the picker. Changes on disk refresh through Astro.
+
+Astro stays on loopback. Serve forwards the machine's exact MagicDNS name on port 8443 over the tailnet. If that port is busy, choose another with `npm run dev:tailscale -- 8444`. Press Ctrl+C to stop the server and remove its temporary route. Keep Funnel off and avoid wildcard host bindings.
+
+This server has no editor write API. For edits, run `npm run dev` locally. The local editor requires a loopback connection and a matching browser origin to write.
+
 ## Writing a new post
 
 ### In-place editor (local dev only)
@@ -42,7 +58,7 @@ npx playwright install chromium-headless-shell # once
 npm run test:browser
 ```
 
-`npm test` checks how posts are read and written. `npm run test:browser` edits posts in a real browser, on a temporary copy of the site.
+`npm test` checks post handling and request permissions. `npm run test:browser` edits posts in a real browser on a temporary copy of the site and simulates Serve for the read-only picker. Neither test needs Tailscale.
 
 After `npm install`, a pre-commit hook runs `npm test` on each `git commit`. It also runs the browser tests when the commit changes more of `src` than posts and images. `git commit --no-verify` skips the hook once.
 

@@ -46,7 +46,7 @@ export default defineConfig({
   site: 'https://acompa.net',
   base: '/',
   output: 'static',
-  integrations: [mdx(), githubPages(), devEditor()],
+  integrations: [mdx(), githubPages(), devEditor({ previewOrigin: process.env.TAILSCALE_PREVIEW_ORIGIN })],
   markdown: {
     remarkPlugins: [remarkMath],
     rehypePlugins: [rehypeKatex],

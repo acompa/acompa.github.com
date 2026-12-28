@@ -20,13 +20,14 @@ if (!entry || (!import.meta.env.DEV && entry.data.draft)) {
 const { Content } = await entry.render();
 const { data } = entry;
 const fileSlug = entry.id.replace(/\.mdx?$/i, '');
+const canEdit = import.meta.env.DEV && !process.env.TAILSCALE_PREVIEW_ORIGIN;
 ---
 <BaseLayout title={data.title} description={data.description} noindex={data.unlisted}>
   <article class="prose">
     {data.draft && (
       <div class="draft-banner" role="status">
         <span>Draft preview — hidden from production builds &amp; RSS.</span>
-        {import.meta.env.DEV && (
+        {canEdit && (
           <a href={`/editor?slug=${encodeURIComponent(fileSlug)}`} target="_top">Edit draft →</a>
         )}
       </div>
@@ -39,7 +40,7 @@ const fileSlug = entry.id.replace(/\.mdx?$/i, '');
           day: 'numeric',
           timeZone: 'UTC',
         })}</time>
-        {import.meta.env.DEV && !data.draft && (
+        {canEdit && !data.draft && (
           <a class="dev-edit-link" href={`/editor?slug=${encodeURIComponent(fileSlug)}`} target="_top">Edit</a>
         )}
       </div>

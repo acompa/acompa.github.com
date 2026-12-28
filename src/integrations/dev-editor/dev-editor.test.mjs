@@ -5,7 +5,9 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { isOwnRequest } from './access.mjs';
 import { createEditorApiPlugin } from './api.mjs';
+import devEditor from './index.mjs';
 import { islandsDocument } from './islands.mjs';
 import { nodeSource, parseMdx, splitPrelude } from './mdx/jsx-source.mjs';
 import { createPost, parsePost, updatePost } from './post-file.mjs';
@@ -134,6 +136,66 @@ test('a component is read without the prefix of the list or quote that holds it'
   assert.equal(inside('> - ', '>   '), component);
 });
 
+const preview = 'https://studio.example.ts.net:8443';
+function request(host, origin, method = 'GET', remoteAddress = '127.0.0.1') {
+  return { headers: { host, origin }, method, socket: { remoteAddress, localPort: 4321 } };
+}
+
+test('writes require loopback, the editor port and a matching Origin even with a forged Host', () => {
+  for (const name of ['localhost', 'blog.localhost', '127.0.0.1', '[::1]']) {
+    const host = `${name}:4321`;
+    assert.ok(isOwnRequest(request(host)));
+    assert.ok(isOwnRequest(request(host, `http://${host}`, 'PUT', '::1')));
+    for (const origin of [undefined, '', 'null', host, `https://${host}`, `http://${name}:4322`, 'https://evil.example']) {
+      assert.equal(isOwnRequest(request(host, origin, 'POST')), false, `${host} from ${origin}`);
+    }
+  }
+  for (const host of [
+    '192.168.1.2:4321', '203.0.113.1:4321', '100.64.0.1:4321', '[fd7a:115c:a1e0::1]:4321',
+    'localhost.example:4321', 'localhost:4322', 'evil@localhost:4321', 'studio.example.ts.net:8443', '', undefined,
+  ]) {
+    assert.equal(isOwnRequest(request(host, `http://${host}`, 'PUT')), false, host);
+  }
+  const local = request('localhost:4321', 'http://localhost:4321', 'DELETE');
+  assert.equal(isOwnRequest({ ...local, socket: { ...local.socket, remoteAddress: '192.168.1.2' } }), false);
+  local.headers['x-forwarded-for'] = '127.0.0.1';
+  assert.equal(isOwnRequest(local), false);
+});
+
+test('Serve is read-only and trusts only the exact configured HTTPS origin over loopback', () => {
+  const host = new URL(preview).host;
+  assert.ok(isOwnRequest(request(host), preview));
+  assert.ok(isOwnRequest(request(host, preview, 'HEAD'), preview));
+  for (const origin of ['null', '', `http://${host}`, 'https://studio.example.ts.net', `${preview}/`, 'https://other.example.ts.net:8443']) {
+    assert.equal(isOwnRequest(request(host, origin), preview), false, origin);
+  }
+  for (const other of [
+    'localhost:4321', 'studio.example.ts.net', 'studio.example.ts.net.evil:8443',
+    'studio.another.ts.net:8443', '100.64.1.2:8443', '[fd7a:115c:a1e0::1]:8443', '192.168.0.1:8443',
+  ]) {
+    assert.equal(isOwnRequest(request(other), preview), false, other);
+  }
+  assert.equal(isOwnRequest(request(host, preview, 'GET', '192.168.1.2'), preview), false);
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
+    assert.equal(isOwnRequest(request(host, preview, method), preview), false, method);
+  }
+});
+
+test('dev rejects LAN bindings and invalid Serve origins before configuring a listener', () => {
+  const setup = (host, previewOrigin) => devEditor({ previewOrigin }).hooks['astro:config:setup']({
+    command: 'dev', config: { server: { host } },
+  });
+  for (const host of [true, '0.0.0.0', '::', '192.168.1.2']) {
+    assert.throws(() => setup(host), /loopback/);
+  }
+  for (const origin of [
+    'https://*.ts.net', 'http://studio.example.ts.net', 'https://studio.example.ts.net.evil',
+    'https://.ts.net', 'https://user@studio.example.ts.net', `${preview}/path`,
+  ]) {
+    assert.throws(() => setup(false, origin), /HTTPS origin/);
+  }
+});
+
 test('of two saves made from the same version, one is refused', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dev-editor-'));
   let handle;
@@ -148,9 +210,13 @@ test('of two saves made from the same version, one is refused', async (t) => {
   const file = path.join(dir, 'post.md');
   fs.writeFileSync(file, createPost({ title: 'T', description: 'D', pubDate: '2026-01-02' }, '\nBody\n'));
   const url = `http://localhost:${server.address().port}/__editor/api/posts/post`;
+  const headers = { Origin: new URL(url).origin };
+  assert.equal((await fetch(url, { method: 'DELETE' })).status, 403);
+  assert.equal((await fetch(url, { method: 'DELETE', headers: { Origin: preview } })).status, 403);
   const save = async (post, body) => {
     const res = await fetch(url, {
       method: 'PUT',
+      headers,
       body: JSON.stringify({ frontmatter: post.frontmatter, body, baseVersion: post.version }),
     });
     return { body, status: res.status };
@@ -164,7 +230,7 @@ test('of two saves made from the same version, one is refused', async (t) => {
     assert.equal(parsePost(fs.readFileSync(file, 'utf8'), 'post').body, kept.body);
   }
 
-  assert.equal((await fetch(url, { method: 'PUT', body: '{' })).ok, false);
+  assert.equal((await fetch(url, { method: 'PUT', headers, body: '{' })).ok, false);
   const post = await (await fetch(url)).json();
   assert.equal((await save(post, 'After a failed request\n')).status, 200);
 });
