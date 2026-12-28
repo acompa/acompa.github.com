@@ -2,7 +2,6 @@
 title: "Auditing a simulated multi-turn benchmark: Meta's SWE-Together"
 description: "Meta's multi-turn benchmark with simulated usage from June 2026 suffers from issues across its verifiers, environment and task definitions."
 pubDate: 2026-12-28
-draft: false
 unlisted: true
 ---
 import ScoreFloors from '../../components/swe-together/ScoreFloors.astro';
@@ -14,18 +13,18 @@ import PromptExcerpt from '../../components/PromptExcerpt.astro';
 
 Earlier this year, my routing research at Not Diamond required running and auditing multi-turn benchmarks for coding agents. These benchmarks increase the realism of a coding task by mimicking user behavior mined from historical sessions, at the expense of increasing the risk that an agent's work will be unfairly assessed.
 
-Our eval suite included tasks from Meta's [SWE-Together](https://togetherbench.com) ([Wu et al., 2026](https://arxiv.org/abs/2606.29957)) benchmark. It includes 109 tasks spanning 25 open-source repositories, and tasks are distilled from over 11,000 recorded sessions between users and coding agents.[^sources] Each task pins a repository to a specific commit, and a simulated user (driven by an LLM prompted via the task's user simulation instructions) then conveys instructions to the coding agent. As of December 21, 2026, SWE-Together's public leaderboard shows results for 23 different models.[^dates]
+Our eval suite included tasks from Meta's [SWE-Together](https://togetherbench.com) ([Wu et al., 2026](https://arxiv.org/abs/2606.29957)) benchmark. It includes 109 tasks spanning 25 open-source repositories, and tasks are distilled from over 11,000 recorded sessions between users and coding agents.[^1] Each task pins a repository to a specific commit, and a simulated user (driven by an LLM prompted via the task's user simulation instructions) then conveys instructions to the coding agent. As of December 21, 2026, SWE-Together's public leaderboard shows results for 23 different models.[^2]
 
 I recently audited SWE-Together while preparing a [Harbor](https://www.harborframework.com) adapter which meets that project's contribution guidelines. My audit surfaced issues spanning three areas:
 1. reference answers, judging rubrics and deterministic tests,
 2. task and environment design which leaves out information the agent or the judge needs, and
 3. the design of the simulated user's instructions.
 
-My audit began with two inexpensive checks: (1) submit nothing, or (2) submit the reference answer. Surprisingly, an empty answer earned test credit on 34 of the 106 tasks I could run, and only 38 of the 91 reference answers I tested earned full test credit while also passing the judge. This post describes issues across task verification and task definition which cause these judging outcomes.[^1]
+My audit began with two inexpensive checks: (1) submit nothing, or (2) submit the reference answer. Surprisingly, an empty answer earned test credit on 34 of the 106 tasks I could run, and only 38 of the 91 reference answers I tested earned full test credit while also passing the judge. This post describes issues across task verification and task definition which cause these judging outcomes.[^3]
 
 ## Verifying the verifiers
 
-SWE-Together verifies coding agent submissions in two ways: deterministic testing and agentic judging. The former measures patch correctness using in-environment tests, while the latter scores task correctness against a pre-built rubric of weighted goals. Judge scores are evaluated against a task threshold $\tau = 0.85$ across $\mathrm{pass@1}$, $\mathrm{pass^2}$ and stable solve rate (SSR) to decide on the correctness of the agent's work.[^ssr] 
+SWE-Together verifies coding agent submissions in two ways: deterministic testing and agentic judging. The former measures patch correctness using in-environment tests, while the latter scores task correctness against a pre-built rubric of weighted goals. Judge scores are evaluated against a task threshold $\tau = 0.85$ across $\mathrm{pass@1}$, $\mathrm{pass^2}$ and stable solve rate (SSR) to decide on the correctness of the agent's work.[^4] 
 
 My two checks cover common edge cases with task verifiers:
 1. *Does a task verifier score an empty answer higher than 0.0?* If so, answers to such a task will have a higher baseline than we might expect.
@@ -43,11 +42,11 @@ More generally, non-zero scores lead to variation in baselines from task to task
 
 <ScoreFloors />
 
-Blanks don't earn credit on the leaderboard, though. The judge's score decides the rankings, and the judge always awards 0.0 to empty answers.[^empty-patch]
+Blanks don't earn credit on the leaderboard, though. The judge's score decides the rankings, and the judge always awards 0.0 to empty answers.[^5]
 
-In 24 of these 34 tasks, tests which should require the fix already pass on the untouched repository. Nine more earn credit only from regression checks, and one from regression checks plus default credit. (I sorted the 34 with Claude's help, by reading what each credited check tests.)[^reg] 
+In 24 of these 34 tasks, tests which should require the fix already pass on the untouched repository. Nine more earn credit only from regression checks, and one from regression checks plus default credit. (I sorted the 34 with Claude's help, by reading what each credited check tests.)[^6] 
 
-Remember that the benchmark ranks models by _judge_ scores, not test outcomes. That said, the judge can execute tests when scoring agent work. I noticed that the judge would often attribute test results to broken environments or narrowly-designed tests.[^verifiers] Feels like a new form of benchmark skepticism: a benchmark whose _own judges_ discount scoring outcomes.
+Remember that the benchmark ranks models by _judge_ scores, not test outcomes. That said, the judge can execute tests when scoring agent work. I noticed that the judge would often attribute test results to broken environments or narrowly-designed tests.[^7] Feels like a new form of benchmark skepticism: a benchmark whose _own judges_ discount scoring outcomes.
 
 ### Reference failures due to process and tool replay
 
@@ -234,7 +233,7 @@ Like the Gemini task, `90748a5d` never sends the agent's replies to the judge. I
 
 ### The agent can't read GitHub
 
-Omitted information also takes the form of blocked network requests. SWE-Together blocks GitHub on purpose in 99 of its 109 task images. While this prevents agents from copying the merged fix, they also cannot normally read the issues and pull requests mentioned by the simulated users.[^99] 
+Omitted information also takes the form of blocked network requests. SWE-Together blocks GitHub on purpose in 99 of its 109 task images. While this prevents agents from copying the merged fix, they also cannot normally read the issues and pull requests mentioned by the simulated users.[^8] 
 
 #### `pi-mono-auto-cad40af4`
 
@@ -302,21 +301,21 @@ Now, an agent _could_ satisfy both over the course of a session. But SWE-Togethe
 
 <p class="swt-caption">The better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-runs)). A bug in my adapter blocked the cleanup and commit, so this run kept `goal_2` and lost `goal_3`.</p>
 
-No public trial score has exceeded 0.62 on this task: 13 of 45 trials scored 0.62, and the other 32 scored 0.[^lb-display]
+No public trial score has exceeded 0.62 on this task: 13 of 45 trials scored 0.62, and the other 32 scored 0.[^9]
 
 ## Recommendations
 
-My audit of SWE-Together was informed, in part, by the contribution guidelines of the Harbor framework. In the spirit of those guidelines, I recommend the following changes:
+My audit of SWE-Together was informed, in part, by [the contribution guidelines of the Harbor framework](https://www.harborframework.com/docs/datasets/adapters-human), which require oracle (reference) and no-op verification results for new adapters. In the spirit of those guidelines, I recommend the following changes:
 
 - **Ensure that every reference answer passes the task's verifiers.** For SWE-Together, this would mean that the reference answer must succeed on all deterministic tests while receiving a judge score which satisfies the pass threshold of $\tau=0.85$.
 - **Confirm that empty answers cannot pass the task's verifiers (unless explicitly intended).** While the benchmark's judging logic excludes empty answers, its deterministic tests should also reject any answer which fail to solve the task. (Relatedly, task verifiers should not consist solely of P2P tests.)
 - **Bundle all information required to complete the task into the environment.** Blocking GitHub keeps agents from copying the merged fix, but then the content of relevant issues and pull requests needs to be in the environment. Including it also avoids two failure modes: retrieval failure against live pages, and _temporal leakage_, where a page's content changes after the benchmark's authors have reviewed it.
-- **Provide the agent's trajectory to the judge along with its patch, or remove the goals which depend on it.** Some rubric goals grade the agent's replies, which the judge never sees. The paper itself acknowledges that a final patch cannot express these requirements. If the trajectory is included, reference answers should be judged alongside their recorded sessions, too.
 
 Beyond those guideline-inspired suggestions, I offer two others:
 
-- **Investigate every reference answer on which the tests and the judge disagree.** This happens for 35 of the 91 references I could test: 32 pass the judge without full test credit, and three earn full test credit but fail the judge. While the authors explain that tests alone can be misleading, test-judge disagreement still suggests a verifier or reference which should be inspected.
-- **Check each rubric goal against the user's request and the other goals.** Goals should reward work requested by the user. They should not reward undesired work (as in `pi-mono-auto-d3b2130d`) or conflict with another goal once only the final patch is judged (as in `pi-mono-tool-execution-write-error`). The highest score a patch can earn should also be at least $\tau$.
+- **Provide the agent's trajectory to the judge along with its patch, or remove the goals which depend on the trajectory.** Some rubric goals grade the agent's replies, which the judge never sees. The paper itself acknowledges that a final patch cannot express these requirements. If the trajectory is included, reference answers should be judged alongside their recorded sessions, too.
+- **Investigate every reference answer on which the tests and the judge disagree.** While the authors explain that tests alone can be misleading, test-judge disagreement still suggests a verifier or reference which should be inspected and tuned.
+- **Check each rubric goal against the user's request and the other goals.** Goals should reward work requested by the user. They should not reward undesired work (as in `pi-mono-auto-d3b2130d`) or conflict with each other when the final patch is judged (as in `pi-mono-tool-execution-write-error`). The highest score a patch can earn should also be at least $\tau$.
 
 ## Conclusion
 
@@ -594,20 +593,20 @@ From the better of my two local Sonnet 5.5 runs ([Appendix F](#appendix-local-ru
 
 <a href="#cite-appendix-90748a5d-rubric" class="appendix-backref" aria-label="Back to where Appendix J is first cited">↩</a>
 
-[^1]: I'll discuss issues with user simulation in a future post.
+[^1]: Taken from four sources: SWE-chat (48 tasks), DataClaw (29), Pi-staging (23) and Hyperswitch (9).
 
-[^sources]: Taken from four sources: SWE-chat (48 tasks), DataClaw (29), Pi-staging (23) and Hyperswitch (9).
+[^2]: All leaderboard figures in this post were pulled as of December 21, 2026.
 
-[^dates]: All leaderboard figures in this post were pulled as of December 21, 2026.
+[^3]: I'll discuss issues with user simulation in a future post.
 
-[^ssr]: A task counts as solved for SSR when its mean judge score over two runs reaches 0.85.
+[^4]: A task counts as solved for SSR when its mean judge score over two runs reaches 0.85.
 
-[^empty-patch]: The benchmark skips judging for any patch under 100 characters ([`run_batch.py`](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/eval/correctness/run_batch.py#L160)).
+[^5]: The benchmark skips judging for any patch under 100 characters ([`run_batch.py`](https://github.com/Togetherbench/SWE-Together/blob/e9ce8cf/eval/correctness/run_batch.py#L160)).
 
-[^lb-display]: The task's page on the leaderboard shows no results, but that is a display bug. The site's data file cuts task names to 32 characters, so the page can't find its scores.
+[^6]: The regression checks could have been pass-to-pass (P2P) gates, which only penalize an answer for breaking something. That's inconsistent with the rest of the tasks, though: 97 of the 109 tasks define P2P gates with no weight in their manifests (though many of their test scripts only log those gates, or ignore them), while the other ten tasks award points for regression checks.
 
-[^reg]: The regression checks could have been pass-to-pass (P2P) gates, which only penalize an answer for breaking something. That's inconsistent with the rest of the tasks, though: 97 of the 109 tasks define P2P gates with no weight in their manifests (though many of their test scripts only log those gates, or ignore them), while the other ten tasks award points for regression checks.
+[^7]: The judge isn't given the test score, but it can run the tests itself and usually does: 182 of my 186 reference verdicts cite a test result. It can also discount them: in 25 of the 32 references which passed the judge without full test credit, the judge explained why the lost credit shouldn't count, usually citing a broken environment or a test which was too narrow. (I classified these explanations with Claude's help, too.)
 
-[^verifiers]: The judge isn't given the test score, but it can run the tests itself and usually does: 182 of my 186 reference verdicts cite a test result. It can also discount them: in 25 of the 32 references which passed the judge without full test credit, the judge explained why the lost credit shouldn't count, usually citing a broken environment or a test which was too narrow. (I classified these explanations with Claude's help, too.)
+[^8]: 30 of the 109 tasks mention an existing GitHub PR or issue, and 12 of those open with a link to one. The images block GitHub in 25 of those 30 tasks, and in 10 of the 12. (One of the benchmark's three backends, enroot, blocks it for every task.)
 
-[^99]: 30 of the 109 tasks mention an existing GitHub PR or issue, and 12 of those open with a link to one. The images block GitHub in 25 of those 30 tasks, and in 10 of the 12. (One of the benchmark's three backends, enroot, blocks it for every task.)
+[^9]: The task's page on the leaderboard shows no results, but that is a display bug. The site's data file cuts task names to 32 characters, so the page can't find its scores.
