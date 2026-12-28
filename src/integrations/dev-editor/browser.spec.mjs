@@ -701,6 +701,13 @@ test('Tailscale previews open and switch drafts on a tablet without exposing edi
   await page.locator('#open').tap();
   await page.waitForURL(`${origin}/posts/first/`);
   assert.equal(await page.getByRole('link', { name: 'Previews' }).getAttribute('href'), '/editor?slug=first');
+  await page.getByRole('link', { name: 'Previews' }).tap();
+  await page.waitForURL(`${origin}/editor?slug=first`);
+  await frame.getByRole('link', { name: 'Posts', exact: true }).tap();
+  await page.waitForURL(`${origin}/posts`);
+  await page.getByRole('link', { name: 'second', exact: true }).tap();
+  await page.waitForURL(`${origin}/posts/second/`);
+  await page.getByText('Below it').waitFor();
 
   const api = `${preview.url}/__editor/api`;
   assert.equal((await page.request.get(`${api}/posts`, { headers: { host } })).status(), 404);

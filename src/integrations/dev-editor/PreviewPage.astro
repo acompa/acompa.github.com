@@ -39,6 +39,17 @@ const posts = await getVisibleBlogPosts();
         const post = Array.from(picker.options).find((option) => option.value === slug || option.dataset.file === slug);
         if (post) picker.value = post.value;
 
+        // Keep footnotes and section links in the preview. Leave the picker for other pages.
+        frame.addEventListener('load', () => {
+          const doc = frame.contentDocument;
+          if (!doc) return;
+          for (const link of doc.links) {
+            if (!link.target && (link.origin !== location.origin || link.pathname !== doc.location.pathname)) {
+              link.target = '_top';
+            }
+          }
+        });
+
         const showPost = () => {
           const slug = picker.value;
           url.searchParams.set('slug', slug);
@@ -83,6 +94,7 @@ const posts = await getVisibleBlogPosts();
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: 5px;
+    overflow: hidden;
     text-overflow: ellipsis;
   }
   a { line-height: 44px; }

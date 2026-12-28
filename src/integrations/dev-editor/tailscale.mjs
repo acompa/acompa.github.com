@@ -24,13 +24,19 @@ process.env.TAILSCALE_PREVIEW_ORIGIN = `https://${hostname}:${port}`;
 const site = await dev({ server: { host: '127.0.0.1', port } });
 try {
   if (site.address.address !== '127.0.0.1') throw new Error('Expected a loopback listener.');
-  // Use the actual port Astro acquired. Foreground Serve removes this route when it exits.
   const serve = spawn(cli, ['serve', `--https=${port}`, `http://127.0.0.1:${site.address.port}`], { stdio: 'inherit' });
-  const stop = () => serve.kill('SIGINT');
-  process.once('SIGINT', stop);
-  process.once('SIGTERM', stop);
-  const [code] = await once(serve, 'exit');
-  process.exitCode = code ?? 0;
+  // Vite calls process.exit() on interactive quit or stdin EOF, bypassing async cleanup.
+  const events = ['SIGINT', 'SIGTERM', 'SIGHUP', 'exit'];
+  const stop = () => {
+    if (serve.exitCode === null && serve.signalCode === null && !serve.killed) serve.kill('SIGINT');
+  };
+  for (const event of events) process.once(event, stop);
+  try {
+    const [code] = await once(serve, 'exit');
+    process.exitCode = code ?? 0;
+  } finally {
+    for (const event of events) process.off(event, stop);
+  }
 } finally {
   await site.stop();
 }
