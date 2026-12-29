@@ -20,7 +20,7 @@ I recently audited SWE-Together while preparing a [Harbor](https://www.harborfra
 2. task and environment design which leaves out information the agent or the judge needs, and
 3. the design of the simulated user's instructions.
 
-My audit began with two inexpensive checks: (1) submit nothing, or (2) submit the reference answer. Surprisingly, an empty answer earned test credit on 34 of the 106 tasks I could run, and only 38 of the 91 reference answers I tested earned full test credit while also passing the judge. This post describes issues across task verification and task definition which cause these judging outcomes.[^3]
+My audit began with two inexpensive checks: (1) submit nothing, or (2) submit the reference answer. Surprisingly, an empty answer earned test credit on 34 of the 106 tasks I could run, and only 38 of the 91 reference answers I tested earned full test credit while also passing the judge. This post describes issues across task verification and task definition which cause these judging outcomes.[^3] All verifier traces and judge verdicts from my empty-answer and reference-answer runs are available on [Hugging Face](https://huggingface.co/datasets/acompa/swe-together-audit-traces).
 
 ## Verifying the verifiers
 
