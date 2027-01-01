@@ -35,7 +35,13 @@ Each reviewing sub-agent must independently review the pull request against the 
 - Lower-priority (`P2` and lower) findings may be accepted or rejected based on whether they are worth making.
 - If any fixes are made, commit and push file changes to the pull request branch (or update PR metadata as needed), re-running relevant verification checks after the edits. One review round is enough: fixes do not need a new review.
 
-### 5. Required Reporting
+### 5. Merge into main
+
+- Unless the user asks to leave the PR open, **merge your PR into `main` without asking for confirmation** once both independent reviews are posted, every P0/P1 is resolved (including any escalations decided by the user), and verification, required checks and approvals have passed. No findings also qualifies. Escalating a finding does not resolve it.
+- Confirm the base is `main` and the head is the commit you verified. Use `gh pr merge` with `--match-head-commit <verified-sha>`. Never bypass branch protections. If the base or head changed unexpectedly, or a gate remains blocked, leave the PR open and report why.
+- Verify GitHub shows the PR as merged. Report the PR URL and merge commit, or the outstanding blocker or queue status if not merged.
+
+### 6. Required Reporting
 
 When reporting completed work to the user, the authoring agent must include a review summary covering:
 
